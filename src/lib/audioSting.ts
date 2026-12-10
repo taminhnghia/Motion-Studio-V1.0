@@ -15,24 +15,69 @@ function getAudioContext(): AudioContext | null {
 }
 
 /**
- * Schedules a clean, studio-grade procedural sound sting onto any Web Audio destination
- * (speakers for live preview OR MediaStreamAudioDestinationNode for video export muxing).
+ * Decodes a user-uploaded audio file (MP3, WAV, M4A, OGG) into an AudioBuffer
+ * for live preview and video export muxing.
+ */
+export async function decodeCustomAudioFile(file: File): Promise<AudioBuffer> {
+  const ctx = getAudioContext();
+  if (!ctx) {
+    throw new Error("Trình duyệt không hỗ trợ Web Audio API.");
+  }
+  const arrayBuf = await file.arrayBuffer();
+  return await ctx.decodeAudioData(arrayBuf.slice(0));
+}
+
+function scheduleCustomBuffer(
+  ctx: AudioContext,
+  destination: AudioNode,
+  buffer: AudioBuffer,
+  durationSec: number,
+  startOffsetSec = 0
+): void {
+  const now = ctx.currentTime + startOffsetSec;
+  const playLen = Math.min(buffer.duration, Math.max(0.4, durationSec));
+  const src = ctx.createBufferSource();
+  src.buffer = buffer;
+
+  const gain = ctx.createGain();
+  gain.gain.setValueAtTime(0.001, now);
+  gain.gain.linearRampToValueAtTime(0.75, now + Math.min(0.08, playLen * 0.15));
+  const fadeOutStart = Math.max(now + 0.1, now + playLen - 0.28);
+  gain.gain.setValueAtTime(0.75, fadeOutStart);
+  gain.gain.exponentialRampToValueAtTime(0.001, now + playLen);
+
+  src.connect(gain);
+  gain.connect(destination);
+  src.start(now, 0, playLen);
+  src.stop(now + playLen + 0.05);
+}
+
+/**
+ * Schedules a clean, studio-grade procedural sound sting (or uploaded custom audio clip)
+ * onto any Web Audio destination (speakers for live preview OR MediaStreamAudioDestinationNode for video export).
  */
 export function scheduleSoundSting(
   ctx: AudioContext,
   destination: AudioNode,
   sting: SoundStingId,
   durationSec: number,
-  startOffsetSec = 0
+  startOffsetSec = 0,
+  customBuffer?: AudioBuffer | null
 ): void {
   if (sting === "none") return;
+
+  if (sting === "custom") {
+    if (customBuffer) {
+      scheduleCustomBuffer(ctx, destination, customBuffer, durationSec, startOffsetSec);
+    }
+    return;
+  }
 
   const now = ctx.currentTime + startOffsetSec;
   const master = ctx.createGain();
   master.gain.setValueAtTime(0.32, now);
   master.connect(destination);
 
-  // Utility: create short white-noise buffer
   const makeNoise = (lenSec: number) => {
     const sampleCount = Math.max(1, Math.floor(ctx.sampleRate * lenSec));
     const buf = ctx.createBuffer(1, sampleCount, ctx.sampleRate);
@@ -48,7 +93,6 @@ export function scheduleSoundSting(
   const lockInTime = now + Math.min(0.95, durationSec * 0.28);
 
   if (sting === "whoosh-chime") {
-    // 1. Airy filtered whoosh rising into logo lock-in
     const noise = makeNoise(0.85);
     const filter = ctx.createBiquadFilter();
     filter.type = "bandpass";
@@ -68,8 +112,7 @@ export function scheduleSoundSting(
     noise.start(now);
     noise.stop(now + 0.85);
 
-    // 2. Warm editorial major-9th bell chime at lock-in
-    const notes = [523.25, 659.25, 783.99, 1174.66]; // C5, E5, G5, D6
+    const notes = [523.25, 659.25, 783.99, 1174.66];
     notes.forEach((freq, idx) => {
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
@@ -90,7 +133,6 @@ export function scheduleSoundSting(
   }
 
   if (sting === "bass-impact") {
-    // Deep cinematic sub-bass stamp drop + tactile transient snap
     const hitTime = now + Math.min(0.45, durationSec * 0.16);
     const osc = ctx.createOscillator();
     const gain = ctx.createGain();
@@ -107,7 +149,6 @@ export function scheduleSoundSting(
     osc.start(hitTime);
     osc.stop(hitTime + 1.1);
 
-    // Crisp mid click transient
     const click = makeNoise(0.09);
     const hp = ctx.createBiquadFilter();
     hp.type = "highpass";
@@ -121,7 +162,6 @@ export function scheduleSoundSting(
     click.start(hitTime);
     click.stop(hitTime + 0.09);
 
-    // Subtle harmonic shimmer tail
     const tail = ctx.createOscillator();
     const tGain = ctx.createGain();
     tail.type = "triangle";
@@ -137,7 +177,6 @@ export function scheduleSoundSting(
   }
 
   if (sting === "cafe-warm") {
-    // Cozy Rhodes-like warm acoustic chord arpeggio (Fmaj9)
     const chord = [349.23, 440.0, 523.25, 659.25, 783.99];
     chord.forEach((freq, i) => {
       const t0 = now + 0.08 + i * 0.11;
@@ -177,7 +216,6 @@ export function scheduleSoundSting(
   }
 
   if (sting === "digital-pulse") {
-    // Crisp modern synth plucks + micro-glitch ticks
     const seq = [329.63, 493.88, 659.25, 987.77, 659.25];
     seq.forEach((freq, idx) => {
       const t0 = now + 0.06 + idx * 0.14;
@@ -206,33 +244,41 @@ export function scheduleSoundSting(
 }
 
 /**
- * Plays a live sound sting through the user's speakers (resumes AudioContext after user gesture).
+ * Plays a live sound sting or custom audio clip through speakers.
  */
-export function playLiveSoundSting(sting: SoundStingId, durationSec: number): void {
+export function playLiveSoundSting(
+  sting: SoundStingId,
+  durationSec: number,
+  customBuffer?: AudioBuffer | null
+): void {
   if (sting === "none") return;
+  if (sting === "custom" && !customBuffer) return;
   const ctx = getAudioContext();
   if (!ctx) return;
 
   if (ctx.state === "suspended") {
-    ctx.resume().then(() => {
-      scheduleSoundSting(ctx, ctx.destination, sting, durationSec, 0.02);
-    }).catch(() => {
-      // Ignore autoplay blocks silently
-    });
+    ctx
+      .resume()
+      .then(() => {
+        scheduleSoundSting(ctx, ctx.destination, sting, durationSec, 0.02, customBuffer);
+      })
+      .catch(() => {
+        // Ignore autoplay blocks silently
+      });
   } else {
-    scheduleSoundSting(ctx, ctx.destination, sting, durationSec, 0.02);
+    scheduleSoundSting(ctx, ctx.destination, sting, durationSec, 0.02, customBuffer);
   }
 }
 
 /**
- * Creates a dedicated MediaStream audio track containing the procedural sound sting
- * so exported MP4/WebM videos include real synchronized brand audio.
+ * Creates a dedicated MediaStream audio track for MP4/WebM video export muxing.
  */
 export function createExportAudioTrack(
   sting: SoundStingId,
-  durationSec: number
+  durationSec: number,
+  customBuffer?: AudioBuffer | null
 ): { track: MediaStreamTrack | null; cleanup: () => void } {
-  if (sting === "none") {
+  if (sting === "none" || (sting === "custom" && !customBuffer)) {
     return { track: null, cleanup: () => {} };
   }
 
@@ -243,7 +289,7 @@ export function createExportAudioTrack(
 
   const ctx = new Ctor();
   const dest = ctx.createMediaStreamDestination();
-  scheduleSoundSting(ctx, dest, sting, durationSec, 0.04);
+  scheduleSoundSting(ctx, dest, sting, durationSec, 0.04, customBuffer);
 
   const track = dest.stream.getAudioTracks()[0] ?? null;
   return {

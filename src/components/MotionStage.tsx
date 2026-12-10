@@ -507,6 +507,12 @@ export function MotionStage({
             {formatSeconds(progress * effectiveDuration)}
             <span className="hidden sm:inline"> / {formatSeconds(effectiveDuration)}</span>
           </span>
+          <span
+            className="hidden xl:inline font-mono-nums text-[10px] text-[#8B948B] whitespace-nowrap shrink-0 pl-1 border-l border-[#E5E8E3]"
+            title="Phím tắt: Space (Phát/Dừng) · R (Phát lại) · F (Toàn màn hình) · M (Âm thanh)"
+          >
+            Space · R · F · M
+          </span>
         </div>
       </div>
 

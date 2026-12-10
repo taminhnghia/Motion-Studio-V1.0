@@ -27,6 +27,27 @@ export type BackdropId =
 
 export type LogoColorId = "original" | "ivory" | "burnished-gold" | "emerald-bright";
 
+export type LogoMaterialId = "flat" | "gold-foil" | "chrome-silver" | "neon-glow";
+
+export type LogoPositionId =
+  | "center"
+  | "top-left"
+  | "top-right"
+  | "bottom-left"
+  | "bottom-right";
+
+export type HeadlineStyleId = "slide-up" | "typewriter" | "fade-scale" | "glow-reveal";
+
+export type HeadlineFontId = "display" | "sans" | "serif";
+
+export type StudioSceneStyleId =
+  | "sunlight"
+  | "aurora"
+  | "bokeh"
+  | "silk"
+  | "spotlight"
+  | "waves";
+
 export type AspectRatioId = "1:1" | "16:9" | "9:16" | "4:3";
 
 export type BgRemovalMode = "auto" | "light" | "dark" | "none";
@@ -42,7 +63,8 @@ export type SoundStingId =
   | "whoosh-chime"
   | "bass-impact"
   | "cafe-warm"
-  | "digital-pulse";
+  | "digital-pulse"
+  | "custom";
 
 export type MockupMode = "none" | "avatar" | "reels" | "tv";
 
@@ -50,6 +72,10 @@ export interface MotionConfig {
   preset: PresetId;
   backdrop: BackdropId;
   logoColor: LogoColorId;
+  logoMaterial: LogoMaterialId;
+  showReflection: boolean;
+  logoPosition: LogoPositionId;
+  logoOpacity: number; // 0.25 to 1.0 (for product watermarking)
   aspectRatio: AspectRatioId;
   bgRemoval: BgRemovalMode;
   bgTolerance: number; // 10 to 85
@@ -65,13 +91,20 @@ export interface MotionConfig {
   durationSec: number;
   speed: number;
   intensity: number; // 0.4 to 1.5
-  scale: number; // 0.5 to 0.86
+  scale: number; // 0.18 to 0.86
   showSheen: boolean;
   showShadow: boolean;
   showChromatic: boolean;
   /** Photo backdrop tuning */
   bgBlur: number; // 0 to 16 px
   bgOverlay: number; // 0 to 0.8 opacity
+  /** Animated Headline / Promo Overlay + Outro */
+  headlineText: string;
+  headlinePosition: "top" | "bottom";
+  headlineStyle: HeadlineStyleId;
+  headlineFont: HeadlineFontId;
+  headlineSize: number; // 0.7 to 1.4
+  enableOutro: boolean;
   /** End-card info & scannable QR code */
   locationBadge: string;
   ctaText: string;

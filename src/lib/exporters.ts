@@ -1,4 +1,5 @@
 import { GIFEncoder, applyPalette, quantize } from "gifenc";
+import JSZip from "jszip";
 import type { MotionConfig, SegmentedLogo } from "../types/motion";
 import { createExportAudioTrack } from "./audioSting";
 import { renderMotionFrame } from "./motionEngine";
@@ -6,18 +7,26 @@ import { getAspectRatioMeta, getBackdropMeta } from "./motionPresets";
 import { ensureQrReady } from "./qrCanvas";
 
 export interface GifExportOptions {
-  maxSide: number; // e.g., 560 or 760
-  fps: number; // e.g., 20 or 24
+  maxSide: number;
+  fps: number;
   filenamePrefix?: string;
   customBgImage?: HTMLImageElement | null;
   onProgress?: (pct: number) => void;
 }
 
 export interface VideoExportOptions {
-  fps: number; // e.g., 60
+  fps: number;
   filenamePrefix?: string;
   customBgImage?: HTMLImageElement | null;
+  customAudioBuffer?: AudioBuffer | null;
   onProgress?: (pct: number) => void;
+}
+
+export interface BrandPackZipOptions {
+  filenamePrefix?: string;
+  customBgImage?: HTMLImageElement | null;
+  progress01: number;
+  onProgress?: (pct: number, stepLabel: string) => void;
 }
 
 export interface VideoFormatInfo {
@@ -54,10 +63,6 @@ function buildFilename(prefix: string | undefined, config: MotionConfig, ext: st
   return `${slugifyPrefix(prefix)}-${config.preset}-${ratioSlug}.${ext}`;
 }
 
-/**
- * Detects best native browser video export format — prefers MP4 (H.264/AAC) for iPhone/Zalo/TikTok
- * compatibility when supported by MediaRecorder, falling back seamlessly to WebM (VP9/VP8).
- */
 export function getSupportedVideoFormat(): VideoFormatInfo {
   if (typeof MediaRecorder === "undefined") {
     return { mimeType: "", ext: "webm", label: "WebM" };
@@ -91,14 +96,19 @@ export function getSupportedVideoFormat(): VideoFormatInfo {
 }
 
 /**
- * Exports a real looping animated GIF directly in the browser using gifenc.
- * Supports solid backdrops, dynamic gradients, custom photos, scannable QR codes, and true transparency.
+ * Internal helper that encodes an animated GIF into a Uint8Array (reused by both single GIF export & ZIP pack).
  */
-export async function exportAnimatedGif(
+async function buildAnimatedGifBytes(
   logo: SegmentedLogo,
   config: MotionConfig,
-  options: GifExportOptions
-): Promise<void> {
+  options: {
+    maxSide: number;
+    fps: number;
+    customBgImage?: HTMLImageElement | null;
+    qrCanvas: HTMLCanvasElement | null;
+    onFrameProgress?: (frac: number) => void;
+  }
+): Promise<Uint8Array> {
   const ratio = getAspectRatioMeta(config.aspectRatio);
   const backdrop = getBackdropMeta(config.backdrop);
   const isTransparent = Boolean(backdrop.isTransparent) && !options.customBgImage;
@@ -110,10 +120,6 @@ export async function exportAnimatedGif(
   const effectiveDuration = Math.max(1.2, config.durationSec / Math.max(0.25, config.speed));
   const totalFrames = Math.max(18, Math.round(effectiveDuration * options.fps));
   const delayMs = Math.round(1000 / options.fps);
-
-  const qrCanvas = config.qrUrl.trim()
-    ? await ensureQrReady(config.qrUrl, "#141714", "#FFFFFF")
-    : null;
 
   const canvas = document.createElement("canvas");
   canvas.width = width;
@@ -127,7 +133,7 @@ export async function exportAnimatedGif(
     const progress01 = i / totalFrames;
     renderMotionFrame(ctx, width, height, progress01, config, logo, {
       customBgImage: options.customBgImage,
-      qrCanvas,
+      qrCanvas: options.qrCanvas,
     });
     const { data } = ctx.getImageData(0, 0, width, height);
 
@@ -158,9 +164,7 @@ export async function exportAnimatedGif(
       });
     }
 
-    if (options.onProgress) {
-      options.onProgress(Math.round(((i + 1) / totalFrames) * 100));
-    }
+    options.onFrameProgress?.((i + 1) / totalFrames);
 
     if (i % 3 === 0) {
       await new Promise((resolve) => setTimeout(resolve, 0));
@@ -171,13 +175,56 @@ export async function exportAnimatedGif(
   const bytes = gif.bytes();
   const copy = new Uint8Array(bytes.length);
   copy.set(bytes);
-  const blob = new Blob([copy.buffer], { type: "image/gif" });
+  return copy;
+}
+
+async function buildFramePngBlob(
+  logo: SegmentedLogo,
+  config: MotionConfig,
+  progress01: number,
+  options: { customBgImage?: HTMLImageElement | null; qrCanvas: HTMLCanvasElement | null }
+): Promise<Blob> {
+  const ratio = getAspectRatioMeta(config.aspectRatio);
+  const canvas = document.createElement("canvas");
+  canvas.width = ratio.width * 2;
+  canvas.height = ratio.height * 2;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) throw new Error("Không thể khởi tạo Canvas PNG.");
+
+  renderMotionFrame(ctx, canvas.width, canvas.height, progress01, config, logo, {
+    customBgImage: options.customBgImage,
+    qrCanvas: options.qrCanvas,
+  });
+
+  return new Promise<Blob>((resolve, reject) => {
+    canvas.toBlob((blob) => {
+      if (!blob) reject(new Error("Không thể xuất tệp PNG."));
+      else resolve(blob);
+    }, "image/png");
+  });
+}
+
+export async function exportAnimatedGif(
+  logo: SegmentedLogo,
+  config: MotionConfig,
+  options: GifExportOptions
+): Promise<void> {
+  const qrCanvas = config.qrUrl.trim()
+    ? await ensureQrReady(config.qrUrl, "#141714", "#FFFFFF")
+    : null;
+
+  const bytes = await buildAnimatedGifBytes(logo, config, {
+    maxSide: options.maxSide,
+    fps: options.fps,
+    customBgImage: options.customBgImage,
+    qrCanvas,
+    onFrameProgress: (frac) => options.onProgress?.(Math.round(frac * 100)),
+  });
+
+  const blob = new Blob([bytes.buffer as ArrayBuffer], { type: "image/gif" });
   triggerBlobDownload(blob, buildFilename(options.filenamePrefix, config, "gif"));
 }
 
-/**
- * Exports a crisp 60fps MP4 (or WebM fallback) video WITH synchronized procedural brand sound sting.
- */
 export async function exportAnimatedVideo(
   logo: SegmentedLogo,
   config: MotionConfig,
@@ -205,14 +252,17 @@ export async function exportAnimatedVideo(
   const durationSec = Math.max(1.2, config.durationSec / Math.max(0.25, config.speed));
   const durationMs = Math.round(durationSec * 1000);
 
-  // Render initial frame before starting recorder
   renderMotionFrame(ctx, width, height, 0, config, logo, {
     customBgImage: options.customBgImage,
     qrCanvas,
   });
 
   const videoStream = canvas.captureStream(options.fps);
-  const audioBundle = createExportAudioTrack(config.soundSting, durationSec);
+  const audioBundle = createExportAudioTrack(
+    config.soundSting,
+    durationSec,
+    options.customAudioBuffer
+  );
 
   const combinedStream = new MediaStream();
   videoStream.getVideoTracks().forEach((t) => combinedStream.addTrack(t));
@@ -227,7 +277,6 @@ export async function exportAnimatedVideo(
       videoBitsPerSecond: 6_500_000,
     });
   } catch {
-    // Graceful fallback without audio track if container codec rejects audio muxing
     audioBundle.cleanup();
     recorder = new MediaRecorder(videoStream, {
       ...(format.mimeType ? { mimeType: format.mimeType } : {}),
@@ -290,32 +339,114 @@ export async function exportAnimatedVideo(
   });
 }
 
-/**
- * Exports a high-resolution 2x PNG snapshot of the current animation frame.
- */
 export async function exportCurrentFramePng(
   logo: SegmentedLogo,
   config: MotionConfig,
   progress01: number,
   options?: { filenamePrefix?: string; customBgImage?: HTMLImageElement | null }
 ): Promise<void> {
-  const ratio = getAspectRatioMeta(config.aspectRatio);
   const qrCanvas = config.qrUrl.trim()
     ? await ensureQrReady(config.qrUrl, "#141714", "#FFFFFF")
     : null;
 
-  const canvas = document.createElement("canvas");
-  canvas.width = ratio.width * 2;
-  canvas.height = ratio.height * 2;
-  const ctx = canvas.getContext("2d");
-  if (!ctx) return;
-
-  renderMotionFrame(ctx, canvas.width, canvas.height, progress01, config, logo, {
+  const blob = await buildFramePngBlob(logo, config, progress01, {
     customBgImage: options?.customBgImage,
     qrCanvas,
   });
-  canvas.toBlob((blob) => {
-    if (!blob) return;
-    triggerBlobDownload(blob, buildFilename(options?.filenamePrefix, config, "png"));
-  }, "image/png");
+  triggerBlobDownload(blob, buildFilename(options?.filenamePrefix, config, "png"));
+}
+
+/**
+ * One-click Multi-Channel Brand Pack ZIP Exporter:
+ * Bundles Avatar 1:1 GIF, Reels/TikTok 9:16 GIF, TV 16:9 GIF, Transparent Cutout PNG, and Main HD PNG into one .zip file.
+ */
+export async function exportBrandPackZip(
+  logo: SegmentedLogo,
+  config: MotionConfig,
+  options: BrandPackZipOptions
+): Promise<void> {
+  const zip = new JSZip();
+  const slug = slugifyPrefix(options.filenamePrefix);
+  const qrCanvas = config.qrUrl.trim()
+    ? await ensureQrReady(config.qrUrl, "#141714", "#FFFFFF")
+    : null;
+
+  // 1. Avatar 1:1 GIF (0% -> 30%)
+  options.onProgress?.(2, "Đang tạo Avatar 1:1 GIF...");
+  const avatarGif = await buildAnimatedGifBytes(
+    logo,
+    { ...config, aspectRatio: "1:1" },
+    {
+      maxSide: 480,
+      fps: 18,
+      customBgImage: options.customBgImage,
+      qrCanvas,
+      onFrameProgress: (f) => options.onProgress?.(Math.round(f * 30), "Đang tạo Avatar 1:1 GIF..."),
+    }
+  );
+  zip.file(`01-${slug}-avatar-1x1.gif`, avatarGif);
+
+  // 2. Reels / TikTok 9:16 GIF (30% -> 60%)
+  options.onProgress?.(32, "Đang tạo Reels/TikTok 9:16...");
+  const reelsGif = await buildAnimatedGifBytes(
+    logo,
+    { ...config, aspectRatio: "9:16" },
+    {
+      maxSide: 540,
+      fps: 16,
+      customBgImage: options.customBgImage,
+      qrCanvas,
+      onFrameProgress: (f) =>
+        options.onProgress?.(30 + Math.round(f * 30), "Đang tạo Reels/TikTok 9:16..."),
+    }
+  );
+  zip.file(`02-${slug}-reels-9x16.gif`, reelsGif);
+
+  // 3. TV / Màn hình quán 16:9 GIF (60% -> 86%)
+  options.onProgress?.(62, "Đang tạo Màn hình TV 16:9...");
+  const tvGif = await buildAnimatedGifBytes(
+    logo,
+    { ...config, aspectRatio: "16:9" },
+    {
+      maxSide: 560,
+      fps: 16,
+      customBgImage: options.customBgImage,
+      qrCanvas,
+      onFrameProgress: (f) =>
+        options.onProgress?.(60 + Math.round(f * 26), "Đang tạo Màn hình TV 16:9..."),
+    }
+  );
+  zip.file(`03-${slug}-tv-16x9.gif`, tvGif);
+
+  // 4. Transparent Cutout Logo PNG (86% -> 92%)
+  options.onProgress?.(88, "Đang xuất Logo PNG tách nền...");
+  const cutoutPng = await buildFramePngBlob(
+    logo,
+    {
+      ...config,
+      aspectRatio: "1:1",
+      backdrop: "transparent",
+      logoPosition: "center",
+      headlineText: "",
+      locationBadge: "",
+      ctaText: "",
+      qrUrl: "",
+    },
+    0.75,
+    { customBgImage: null, qrCanvas: null }
+  );
+  zip.file(`04-${slug}-logo-tach-nen.png`, cutoutPng);
+
+  // 5. Current Full Scene HD PNG (92% -> 96%)
+  options.onProgress?.(93, "Đang xuất ảnh HD hiện tại...");
+  const hdPng = await buildFramePngBlob(logo, config, options.progress01, {
+    customBgImage: options.customBgImage,
+    qrCanvas,
+  });
+  zip.file(`05-${slug}-khung-hinh-hd.png`, hdPng);
+
+  options.onProgress?.(97, "Đang nén tệp ZIP...");
+  const zipBlob = await zip.generateAsync({ type: "blob" });
+  options.onProgress?.(100, "Hoàn tất bộ nhận diện!");
+  triggerBlobDownload(zipBlob, `${slug}-bo-nhan-dien.zip`);
 }

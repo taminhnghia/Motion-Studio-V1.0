@@ -973,10 +973,14 @@ function mixRgb(
   return `rgb(${r}, ${g}, ${bl})`;
 }
 
+// Extra reusable offscreen buffer for soft mirror reflection pass
+let reflectionCanvas: HTMLCanvasElement | null = null;
+
 /**
  * Deterministic, studio-grade Canvas 2D frame renderer.
- * Supports all 14 presets, smart logo-extracted gradients, studio/custom photo backdrops with blur & scrim,
- * Aura, Particles, Sheen, 3D Shadow, Chromatic Split, Store Address + CTA, and Scannable QR Code.
+ * Supports all 14 presets, smart logo-extracted gradients, studio/custom photo backdrops,
+ * 3D surface materials (Gold 24K, Chrome, Neon Glow), mirror reflection, watermark positioning & opacity,
+ * animated promo headline text, Intro->Hold->Outro closing, Aura, Particles, Sheen, Shadow, RGB Split, and QR End-Card.
  */
 export function renderMotionFrame(
   ctx: CanvasRenderingContext2D,
@@ -1004,14 +1008,20 @@ export function renderMotionFrame(
   const secRgb = logo.secondaryRgb ?? [214, 168, 86];
 
   const accentRgb = isDarkSurface
-    ? logoColor.hex === "#D6A856"
+    ? logoColor.hex === "#D6A856" || config.logoMaterial === "gold-foil"
       ? "214, 168, 86"
-      : logoColor.hex === "#4ADE80"
+      : logoColor.hex === "#4ADE80" || config.logoMaterial === "neon-glow"
       ? "74, 222, 128"
       : "247, 244, 236"
-    : logoColor.hex === "#D6A856"
+    : logoColor.hex === "#D6A856" || config.logoMaterial === "gold-foil"
     ? "180, 130, 42"
     : `${domRgb[0]}, ${domRgb[1]}, ${domRgb[2]}`;
+
+  // Outro closing envelope (Intro -> Hold -> Graceful Outro at t in [0.83, 1.0])
+  const outroP = config.enableOutro ? range(t, 0.83, 0.99) : 0;
+  const outroEase = easeInOutCubic(outroP);
+  const outroAlpha = 1 - outroEase;
+  const outroScale = 1 - outroEase * 0.1;
 
   ctx.save();
   ctx.clearRect(0, 0, width, height);
@@ -1021,7 +1031,6 @@ export function renderMotionFrame(
     const imgW = bgPhoto.naturalWidth;
     const imgH = bgPhoto.naturalHeight;
     const blurPx = Math.max(0, Math.min(20, config.bgBlur)) * (Math.min(width, height) / 800);
-    // Oversize slightly when blurred so transparent edges never bleed inside the frame
     const pad = blurPx * 2.4;
     const targetW = width + pad * 2;
     const targetH = height + pad * 2;
@@ -1038,7 +1047,6 @@ export function renderMotionFrame(
     ctx.drawImage(bgPhoto, drawBgX, drawBgY, drawBgW, drawBgH);
     ctx.restore();
 
-    // Contrast scrim overlay + gentle radial vignette for studio legibility
     if (config.bgOverlay > 0.01) {
       ctx.fillStyle = `rgba(10, 13, 10, ${Math.min(0.85, config.bgOverlay).toFixed(3)})`;
       ctx.fillRect(0, 0, width, height);
@@ -1058,7 +1066,6 @@ export function renderMotionFrame(
     }
   } else if (!backdrop.isTransparent) {
     if (backdrop.id === "brand-soft") {
-      // Soft editorial studio gradient dynamically tinted from the uploaded logo's dominant palette
       const grad = ctx.createRadialGradient(
         width * 0.48,
         height * 0.4,
@@ -1073,7 +1080,6 @@ export function renderMotionFrame(
       ctx.fillStyle = grad;
       ctx.fillRect(0, 0, width, height);
     } else if (backdrop.id === "brand-deep") {
-      // Rich deep luxury gradient derived from the uploaded logo's dominant & secondary hues
       const grad = ctx.createRadialGradient(
         width * 0.5,
         height * 0.42,
@@ -1103,14 +1109,20 @@ export function renderMotionFrame(
     }
   }
 
-  // Compute logo fit rectangle inside stage with safe animation breathing margin
+  // Reserve clean zones for Headline, End-Card, QR, and Reflection
+  const hasHeadline = config.headlineText.trim().length > 0;
   const hasLocation = config.locationBadge.trim().length > 0;
   const hasCta = config.ctaText.trim().length > 0;
   const qrImg = extras?.qrCanvas && extras.qrCanvas.width > 0 ? extras.qrCanvas : null;
   const hasQr = Boolean(qrImg && config.qrUrl.trim().length > 0);
   const hasEndCardText = hasLocation || hasCta;
+  const isCornerWatermark = config.logoPosition !== "center";
 
-  const reserveBottom = hasQr
+  const reserveTop = hasHeadline && config.headlinePosition === "top" ? height * 0.13 : 0;
+  const reserveBottomHeadline =
+    hasHeadline && config.headlinePosition === "bottom" ? height * 0.11 : 0;
+
+  const reserveBottomEndCard = hasQr
     ? Math.max(height * 0.17, Math.min(width, height) * 0.19)
     : hasLocation && hasCta
     ? height * 0.15
@@ -1118,83 +1130,115 @@ export function renderMotionFrame(
     ? height * 0.115
     : 0;
 
-  const safeScale = Math.min(config.scale, 0.86);
+  const reserveBottom = reserveBottomEndCard + reserveBottomHeadline;
+  const reflectionPad = config.showReflection && !isCornerWatermark ? height * 0.075 : 0;
+
+  const safeScale = Math.max(0.16, Math.min(config.scale, 0.86));
   const usableW = width * safeScale;
-  const usableH = (height - reserveBottom) * safeScale;
+  const usableH = Math.max(40, height - reserveTop - reserveBottom - reflectionPad) * safeScale;
   const fitScale = Math.min(usableW / logo.bounds.w, usableH / logo.bounds.h);
 
   const drawW = logo.bounds.w * fitScale;
   const drawH = logo.bounds.h * fitScale;
-  const originX = (width - drawW) * 0.5 - logo.bounds.x * fitScale;
-  const originY = (height - reserveBottom - drawH) * 0.5 - logo.bounds.y * fitScale;
+
+  // Position logo (center OR 4-corner product watermark placement)
+  const marginX = Math.round(width * 0.055);
+  const marginY = Math.round(height * 0.055);
+  let targetBoxX = (width - drawW) * 0.5;
+  let targetBoxY =
+    reserveTop + (height - reserveTop - reserveBottom - reflectionPad - drawH) * 0.5;
+
+  if (config.logoPosition === "top-left") {
+    targetBoxX = marginX;
+    targetBoxY = Math.max(marginY, reserveTop + marginY * 0.35);
+  } else if (config.logoPosition === "top-right") {
+    targetBoxX = width - marginX - drawW;
+    targetBoxY = Math.max(marginY, reserveTop + marginY * 0.35);
+  } else if (config.logoPosition === "bottom-left") {
+    targetBoxX = marginX;
+    targetBoxY = height - Math.max(marginY, reserveBottom + marginY * 0.35) - drawH;
+  } else if (config.logoPosition === "bottom-right") {
+    targetBoxX = width - marginX - drawW;
+    targetBoxY = height - Math.max(marginY, reserveBottom + marginY * 0.35) - drawH;
+  }
+
+  const originX = targetBoxX - logo.bounds.x * fitScale;
+  const originY = targetBoxY - logo.bounds.y * fitScale;
 
   const emblemScreenX = originX + logo.emblemCenter.x * fitScale;
   const emblemScreenY = originY + logo.emblemCenter.y * fitScale;
   const emblemScreenR = logo.emblemRadius * fitScale;
 
-  // 2. Aura & Frame FX behind logo
-  renderAuraLayer(
-    ctx,
-    width,
-    height,
-    emblemScreenX,
-    emblemScreenY,
-    emblemScreenR,
-    t,
-    config,
-    accentRgb,
-    isDarkSurface
-  );
+  const logoMasterAlpha = clamp01(config.logoOpacity * outroAlpha);
 
-  // 3. Preset-specific Impact Rings (Vortex Converge, Brand Stamp, Magnetic Scatter)
-  if (
-    config.preset === "vortex-converge" ||
-    config.preset === "brand-stamp" ||
-    config.preset === "magnetic-scatter"
-  ) {
-    const ringStart =
-      config.preset === "vortex-converge"
-        ? 0.31
-        : config.preset === "magnetic-scatter"
-        ? 0.42
-        : 0.14;
+  // 2. Aura & Frame FX behind logo (scaled by outroAlpha)
+  if (outroAlpha > 0.01) {
+    ctx.save();
+    ctx.globalAlpha = outroAlpha;
+    renderAuraLayer(
+      ctx,
+      width,
+      height,
+      emblemScreenX,
+      emblemScreenY,
+      emblemScreenR,
+      t,
+      config,
+      accentRgb,
+      isDarkSurface
+    );
 
-    for (let rIdx = 0; rIdx < 2; rIdx++) {
-      const rp = range(t, ringStart + rIdx * 0.07, ringStart + 0.32 + rIdx * 0.07);
-      if (rp > 0 && rp < 1) {
-        const re = easeOutCubic(rp);
-        const radius = emblemScreenR * (0.72 + re * (0.95 + rIdx * 0.25));
-        const alpha = (1 - rp) * (rIdx === 0 ? 0.34 : 0.18);
-        ctx.save();
-        ctx.beginPath();
-        ctx.arc(emblemScreenX, emblemScreenY, radius, 0, Math.PI * 2);
-        ctx.strokeStyle = `rgba(${accentRgb}, ${alpha.toFixed(3)})`;
-        ctx.lineWidth = Math.max(1.5, (2.6 - rIdx * 0.8) * (1 - rp * 0.6));
-        ctx.stroke();
-        ctx.restore();
+    // 3. Preset-specific Impact Rings
+    if (
+      config.preset === "vortex-converge" ||
+      config.preset === "brand-stamp" ||
+      config.preset === "magnetic-scatter"
+    ) {
+      const ringStart =
+        config.preset === "vortex-converge"
+          ? 0.31
+          : config.preset === "magnetic-scatter"
+          ? 0.42
+          : 0.14;
+
+      for (let rIdx = 0; rIdx < 2; rIdx++) {
+        const rp = range(t, ringStart + rIdx * 0.07, ringStart + 0.32 + rIdx * 0.07);
+        if (rp > 0 && rp < 1) {
+          const re = easeOutCubic(rp);
+          const radius = emblemScreenR * (0.72 + re * (0.95 + rIdx * 0.25));
+          const alpha = (1 - rp) * (rIdx === 0 ? 0.34 : 0.18);
+          ctx.save();
+          ctx.beginPath();
+          ctx.arc(emblemScreenX, emblemScreenY, radius, 0, Math.PI * 2);
+          ctx.strokeStyle = `rgba(${accentRgb}, ${alpha.toFixed(3)})`;
+          ctx.lineWidth = Math.max(1.5, (2.6 - rIdx * 0.8) * (1 - rp * 0.6));
+          ctx.stroke();
+          ctx.restore();
+        }
       }
     }
-  }
 
-  // 4. Particle FX Layer
-  renderParticleLayer(
-    ctx,
-    width,
-    height,
-    emblemScreenX,
-    emblemScreenY,
-    emblemScreenR,
-    t,
-    config,
-    accentRgb,
-    isDarkSurface
-  );
+    // 4. Particle FX Layer
+    renderParticleLayer(
+      ctx,
+      width,
+      height,
+      emblemScreenX,
+      emblemScreenY,
+      emblemScreenR,
+      t,
+      config,
+      accentRgb,
+      isDarkSurface
+    );
+    ctx.restore();
+  }
 
   // 5. Render animated logo segments onto isolated composition layer
   logoLayerCanvas = ensureLayer(logoLayerCanvas, width, height);
   const lctx = logoLayerCanvas.getContext("2d");
 
-  if (lctx) {
+  if (lctx && logoMasterAlpha > 0.005) {
     lctx.clearRect(0, 0, width, height);
     lctx.imageSmoothingEnabled = true;
     lctx.imageSmoothingQuality = "high";
@@ -1236,6 +1280,54 @@ export function renderMotionFrame(
         );
       }
 
+      lctx.restore();
+    }
+
+    // 5b. 3D Surface Materials masked strictly to logo silhouette (Gold 24K Foil / Brushed Chrome / Neon Core)
+    if (config.logoMaterial === "gold-foil" || config.logoMaterial === "chrome-silver") {
+      const shimmerShift = Math.sin(t * Math.PI * 2) * drawW * 0.35;
+      lctx.save();
+      lctx.globalCompositeOperation = "source-atop";
+      const matGrad = lctx.createLinearGradient(
+        targetBoxX - drawW * 0.25 + shimmerShift,
+        targetBoxY,
+        targetBoxX + drawW * 1.25 + shimmerShift,
+        targetBoxY + drawH
+      );
+
+      if (config.logoMaterial === "gold-foil") {
+        matGrad.addColorStop(0.0, "#6E470A");
+        matGrad.addColorStop(0.24, "#D6A33E");
+        matGrad.addColorStop(0.45, "#FFF4C2");
+        matGrad.addColorStop(0.56, "#E7B74E");
+        matGrad.addColorStop(0.78, "#9A6716");
+        matGrad.addColorStop(1.0, "#F6D984");
+      } else {
+        // Brushed Platinum Chrome Silver
+        matGrad.addColorStop(0.0, "#4B5563");
+        matGrad.addColorStop(0.25, "#D1D5DB");
+        matGrad.addColorStop(0.47, "#FFFFFF");
+        matGrad.addColorStop(0.55, "#9CA3AF");
+        matGrad.addColorStop(0.78, "#374151");
+        matGrad.addColorStop(1.0, "#E5E7EB");
+      }
+
+      lctx.fillStyle = matGrad;
+      lctx.fillRect(0, 0, width, height);
+      lctx.restore();
+    } else if (config.logoMaterial === "neon-glow") {
+      // Bright electric core highlight tinted cleanly to accent/logo hue
+      lctx.save();
+      lctx.globalCompositeOperation = "source-atop";
+      const neonCore =
+        logoColor.hex === "#D6A856"
+          ? "#FDE68A"
+          : logoColor.hex === "#4ADE80"
+          ? "#BBF7D0"
+          : "#F0FDF4";
+      lctx.fillStyle = neonCore;
+      lctx.globalAlpha = 0.34 + 0.14 * Math.sin(t * Math.PI * 4);
+      lctx.fillRect(0, 0, width, height);
       lctx.restore();
     }
 
@@ -1288,6 +1380,48 @@ export function renderMotionFrame(
       }
     }
 
+    // Apply Outro scale & master opacity around logo center when compositing onto main stage
+    const logoCenterX = targetBoxX + drawW * 0.5;
+    const logoCenterY = targetBoxY + drawH * 0.5;
+
+    ctx.save();
+    ctx.globalAlpha = logoMasterAlpha;
+    if (outroScale < 0.999) {
+      ctx.translate(logoCenterX, logoCenterY);
+      ctx.scale(outroScale, outroScale);
+      ctx.translate(-logoCenterX, -logoCenterY);
+    }
+
+    // 6b. Mirror Floor Reflection right beneath the logo
+    if (config.showReflection) {
+      reflectionCanvas = ensureLayer(reflectionCanvas, width, height);
+      const refCtx = reflectionCanvas.getContext("2d");
+      if (refCtx) {
+        const floorY = targetBoxY + drawH + Math.max(2, Math.round(height * 0.008));
+        const refHeight = Math.max(24, drawH * 0.38);
+
+        refCtx.clearRect(0, 0, width, height);
+        refCtx.save();
+        refCtx.translate(0, floorY * 2);
+        refCtx.scale(1, -0.82);
+        refCtx.drawImage(logoLayerCanvas, 0, 0);
+        refCtx.restore();
+
+        // Vertical fade mask so reflection melts smoothly into the studio floor
+        refCtx.save();
+        refCtx.globalCompositeOperation = "destination-in";
+        const fade = refCtx.createLinearGradient(0, floorY, 0, floorY + refHeight);
+        fade.addColorStop(0, "rgba(0, 0, 0, 0.34)");
+        fade.addColorStop(0.48, "rgba(0, 0, 0, 0.12)");
+        fade.addColorStop(1, "rgba(0, 0, 0, 0)");
+        refCtx.fillStyle = fade;
+        refCtx.fillRect(0, floorY - 4, width, refHeight + 24);
+        refCtx.restore();
+
+        ctx.drawImage(reflectionCanvas, 0, 0);
+      }
+    }
+
     // 7. Chromatic RGB Split (when showChromatic enabled OR during glitch-pulse bursts)
     const isGlitchBurst =
       config.preset === "glitch-pulse" &&
@@ -1320,16 +1454,32 @@ export function renderMotionFrame(
         rCtx.globalCompositeOperation = "source-over";
 
         ctx.save();
-        ctx.globalAlpha = isGlitchBurst ? 0.52 : 0.34;
+        ctx.globalAlpha = logoMasterAlpha * (isGlitchBurst ? 0.52 : 0.34);
         ctx.drawImage(chromaCyanCanvas, -splitPx, 0);
         ctx.drawImage(chromaRoseCanvas, splitPx, 0);
         ctx.restore();
       }
     }
 
-    // 8. Composite main logo layer onto stage (with optional 3D elevation shadow or glitch slicing)
+    // 8. Composite main logo layer onto stage (with Neon bloom, 3D elevation shadow, or glitch slicing)
     ctx.save();
-    if (config.showShadow) {
+    if (config.logoMaterial === "neon-glow") {
+      const pulse = 0.82 + 0.24 * Math.sin(t * Math.PI * 4);
+      const neonColor =
+        logoColor.hex === "#D6A856"
+          ? "rgba(250, 204, 21, 0.9)"
+          : logoColor.hex === "#4ADE80"
+          ? "rgba(74, 222, 128, 0.92)"
+          : isDarkSurface
+          ? "rgba(74, 222, 128, 0.92)"
+          : `rgba(${domRgb[0]}, ${domRgb[1]}, ${domRgb[2]}, 0.78)`;
+
+      ctx.shadowColor = neonColor;
+      ctx.shadowBlur = Math.max(14, Math.round(width * 0.036 * pulse));
+      ctx.drawImage(logoLayerCanvas, 0, 0);
+      ctx.shadowBlur = Math.max(6, Math.round(width * 0.015 * pulse));
+      ctx.drawImage(logoLayerCanvas, 0, 0);
+    } else if (config.showShadow) {
       ctx.shadowColor = isDarkSurface
         ? "rgba(0, 0, 0, 0.62)"
         : "rgba(13, 45, 11, 0.24)";
@@ -1353,10 +1503,111 @@ export function renderMotionFrame(
       ctx.drawImage(logoLayerCanvas, 0, 0);
     }
     ctx.restore();
+    ctx.restore();
+  }
+
+  // 8b. Animated Promo / Headline Text Overlay
+  if (hasHeadline && outroAlpha > 0.01) {
+    const rawHeadline = config.headlineText.trim();
+    const isAlwaysOnLoop =
+      config.preset === "roast-loop" ||
+      config.preset === "luxury-sheen" ||
+      config.preset === "acoustic-wave" ||
+      config.preset === "liquid-ripple" ||
+      config.preset === "pendulum-swing" ||
+      config.preset === "glitch-pulse";
+
+    const hP = isAlwaysOnLoop
+      ? config.headlineStyle === "typewriter"
+        ? range(t, 0.02, 0.55)
+        : 1
+      : range(t, 0.12, 0.42);
+    const hEase = easeOutCubic(hP);
+
+    if (hP > 0.01) {
+      const minSide = Math.min(width, height);
+      const baseFontPx = Math.max(
+        14,
+        Math.round(minSide * 0.042 * Math.max(0.7, Math.min(1.4, config.headlineSize)))
+      );
+      const fontFamily =
+        config.headlineFont === "serif"
+          ? 'Georgia, "Times New Roman", serif'
+          : config.headlineFont === "sans"
+          ? '"Plus Jakarta Sans", sans-serif'
+          : '"Outfit", "Plus Jakarta Sans", sans-serif';
+      const fontWeight = config.headlineFont === "serif" ? "700" : "700";
+
+      const headY =
+        config.headlinePosition === "top"
+          ? Math.round(height * 0.082)
+          : Math.round(height - reserveBottomEndCard - height * 0.068);
+
+      const textColor = isDarkSurface
+        ? logoColor.hex === "#D6A856" || config.logoMaterial === "gold-foil"
+          ? "#F5D98E"
+          : "#F7F6F2"
+        : "#122411";
+
+      let displayStr = rawHeadline;
+      if (config.headlineStyle === "typewriter") {
+        const chars = Math.max(1, Math.ceil(rawHeadline.length * clamp01(hP)));
+        displayStr = rawHeadline.slice(0, chars);
+      }
+
+      ctx.save();
+      ctx.font = `${fontWeight} ${baseFontPx}px ${fontFamily}`;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+
+      const maxHeadW = width * 0.88;
+      while (ctx.measureText(displayStr).width > maxHeadW && displayStr.length > 6) {
+        displayStr = displayStr.slice(0, -2) + "…";
+      }
+
+      let dy = 0;
+      let sc = 1;
+      let alpha = outroAlpha;
+
+      if (config.headlineStyle === "slide-up") {
+        dy = (1 - hEase) * baseFontPx * 0.65;
+        alpha *= hEase;
+      } else if (config.headlineStyle === "fade-scale") {
+        sc = 0.88 + 0.12 * hEase;
+        alpha *= hEase;
+      } else if (config.headlineStyle === "glow-reveal") {
+        alpha *= hEase;
+        ctx.shadowColor = `rgba(${accentRgb}, ${(0.75 * hEase).toFixed(2)})`;
+        ctx.shadowBlur = Math.round(baseFontPx * 0.65);
+      } else if (config.headlineStyle === "typewriter") {
+        alpha *= clamp01(hP * 5);
+      }
+
+      if (bgPhoto && config.headlineStyle !== "glow-reveal") {
+        ctx.shadowColor = isDarkSurface ? "rgba(0, 0, 0, 0.55)" : "rgba(255, 255, 255, 0.65)";
+        ctx.shadowBlur = 8;
+      }
+
+      ctx.globalAlpha = clamp01(alpha);
+      ctx.translate(width * 0.5, headY + dy);
+      if (sc !== 1) ctx.scale(sc, sc);
+      ctx.fillStyle = textColor;
+      ctx.fillText(displayStr, 0, 0);
+
+      // Subtle blinking caret for typewriter while typing
+      if (config.headlineStyle === "typewriter" && hP < 0.98) {
+        const tw = ctx.measureText(displayStr).width;
+        const caretVisible = Math.floor(t * 16) % 2 === 0;
+        if (caretVisible) {
+          ctx.fillRect(tw * 0.5 + 3, -baseFontPx * 0.45, Math.max(2, baseFontPx * 0.08), baseFontPx * 0.9);
+        }
+      }
+      ctx.restore();
+    }
   }
 
   // 9. End-Card Lower-Third (Store Location + Hotline/Website CTA + Scannable QR Code)
-  if (hasEndCardText || hasQr) {
+  if ((hasEndCardText || hasQr) && outroAlpha > 0.01) {
     const isAlwaysOnLoop =
       config.preset === "roast-loop" ||
       config.preset === "luxury-sheen" ||
@@ -1369,10 +1620,9 @@ export function renderMotionFrame(
 
     if (cardProgress > 0.01) {
       const minSide = Math.min(width, height);
-      const marginX = Math.round(width * 0.055);
       const marginBottom = Math.round(height * 0.042);
       const textColor = isDarkSurface
-        ? logoColor.hex === "#D6A856"
+        ? logoColor.hex === "#D6A856" || config.logoMaterial === "gold-foil"
           ? "#F0D18D"
           : "#F2F1EC"
         : "#122411";
@@ -1383,10 +1633,11 @@ export function renderMotionFrame(
         ? "rgba(247, 244, 236, 0.24)"
         : "rgba(13, 79, 9, 0.2)";
 
-      // Pre-compute QR card geometry so text and QR never overlap
       let qrCardW = 0;
       if (hasQr && qrImg) {
-        const qrSize = Math.round(Math.max(46, Math.min(minSide * 0.145, reserveBottom * 0.68)));
+        const qrSize = Math.round(
+          Math.max(46, Math.min(minSide * 0.145, reserveBottomEndCard * 0.68))
+        );
         const pad = Math.max(5, Math.round(qrSize * 0.1));
         const labelStr = config.qrLabel.trim();
         const labelFontSize = Math.max(9, Math.round(qrSize * 0.165));
@@ -1397,7 +1648,7 @@ export function renderMotionFrame(
         const qrY = height - marginBottom - qrCardH + (1 - cardProgress) * 14;
 
         ctx.save();
-        ctx.globalAlpha = cardProgress;
+        ctx.globalAlpha = cardProgress * outroAlpha;
         ctx.shadowColor = "rgba(0, 0, 0, 0.2)";
         ctx.shadowBlur = Math.max(6, Math.round(minSide * 0.018));
         ctx.shadowOffsetY = Math.max(2, Math.round(minSide * 0.006));
@@ -1434,22 +1685,23 @@ export function renderMotionFrame(
           : width * 0.84;
 
         const blockCenterY =
-          height - Math.max(marginBottom + primaryFont * 1.15, reserveBottom * 0.52) +
+          height -
+          Math.max(marginBottom + primaryFont * 1.15, reserveBottomEndCard * 0.52) +
           (1 - cardProgress) * 10;
 
         ctx.save();
-        ctx.globalAlpha = cardProgress * 0.95;
+        ctx.globalAlpha = cardProgress * 0.95 * outroAlpha;
 
         if (bgPhoto) {
           ctx.shadowColor = isDarkSurface ? "rgba(0, 0, 0, 0.55)" : "rgba(255, 255, 255, 0.6)";
           ctx.shadowBlur = 6;
         }
 
-        // Hairline editorial accent rule
         const ruleW = Math.min(maxTextW * 0.45, 140) * cardProgress;
-        const ruleY = hasLocation && hasCta
-          ? blockCenterY - primaryFont * 1.25
-          : blockCenterY - primaryFont * 1.05;
+        const ruleY =
+          hasLocation && hasCta
+            ? blockCenterY - primaryFont * 1.25
+            : blockCenterY - primaryFont * 1.05;
         ctx.strokeStyle = lineColor;
         ctx.lineWidth = Math.max(1, width / 900);
         ctx.beginPath();

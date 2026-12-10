@@ -24,6 +24,7 @@ export interface SegmentOptions {
   logoContrast?: number;
   logoVibrance?: number;
   splitMode?: SplitMode;
+  manualMaskCanvas?: HTMLCanvasElement | null;
 }
 
 /**
@@ -583,9 +584,38 @@ export function segmentLogoImage(
 
   const imgData = ctx.getImageData(0, 0, w, h);
   const data = imgData.data;
+  const origData = options.manualMaskCanvas ? new Uint8ClampedArray(data) : null;
 
   // Step 1: Pro background cutout + interior hole clearing + alpha-matte defringing
   cutAndRefineBackground(data, w, h, bgRemoval, bgTolerance, bgRemoveHoles, bgDefringe);
+
+  // Step 1b: Apply non-destructive manual brush overrides (red channel = force erase, green channel = restore original)
+  if (options.manualMaskCanvas && origData) {
+    const maskTmp = document.createElement("canvas");
+    maskTmp.width = w;
+    maskTmp.height = h;
+    const mctx = maskTmp.getContext("2d", { willReadFrequently: true });
+    if (mctx) {
+      mctx.drawImage(options.manualMaskCanvas, 0, 0, w, h);
+      const maskPixels = mctx.getImageData(0, 0, w, h).data;
+      for (let i = 0; i < data.length; i += 4) {
+        const mAlpha = maskPixels[i + 3];
+        if (mAlpha < 32) continue;
+        const mR = maskPixels[i];
+        const mG = maskPixels[i + 1];
+        if (mR > mG && mR > 100) {
+          // Force erase painted pixel
+          data[i + 3] = 0;
+        } else if (mG >= mR && mG > 100) {
+          // Restore original foreground pixel
+          data[i] = origData[i];
+          data[i + 1] = origData[i + 1];
+          data[i + 2] = origData[i + 2];
+          data[i + 3] = origData[i + 3];
+        }
+      }
+    }
+  }
 
   // Step 2: Foreground polish (sharpen + contrast + vibrance)
   enhanceLogoForeground(data, w, h, logoSharpen, logoContrast, logoVibrance);

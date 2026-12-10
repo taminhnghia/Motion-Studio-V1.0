@@ -2,13 +2,18 @@ import type {
   AspectRatioMeta,
   AuraStyle,
   BackdropMeta,
+  HeadlineFontId,
+  HeadlineStyleId,
   LogoColorMeta,
+  LogoMaterialId,
+  LogoPositionId,
   MockupMode,
   MotionConfig,
   ParticleStyle,
   PresetCategory,
   PresetMeta,
   SoundStingId,
+  StudioSceneStyleId,
 } from "../types/motion";
 
 export const DEFAULT_LOGO_PATH =
@@ -152,7 +157,44 @@ export const AURA_STYLES: Array<{ id: AuraStyle; label: string }> = [
   { id: "frame-draw", label: "Viền chạy" },
 ];
 
-export const SOUND_STINGS: Array<{ id: SoundStingId; label: string }> = [
+export const LOGO_MATERIALS: Array<{ id: LogoMaterialId; label: string }> = [
+  { id: "flat", label: "Tiêu chuẩn" },
+  { id: "gold-foil", label: "Vàng 24K" },
+  { id: "chrome-silver", label: "Bạc Chrome" },
+  { id: "neon-glow", label: "Đèn Neon" },
+];
+
+export const LOGO_POSITIONS: Array<{ id: LogoPositionId; label: string }> = [
+  { id: "center", label: "Giữa khung" },
+  { id: "top-left", label: "Góc trên trái" },
+  { id: "top-right", label: "Góc trên phải" },
+  { id: "bottom-left", label: "Góc dưới trái" },
+  { id: "bottom-right", label: "Góc dưới phải" },
+];
+
+export const HEADLINE_STYLES: Array<{ id: HeadlineStyleId; label: string }> = [
+  { id: "slide-up", label: "Trượt nổi" },
+  { id: "typewriter", label: "Gõ từng chữ" },
+  { id: "fade-scale", label: "Thu phóng êm" },
+  { id: "glow-reveal", label: "Bừng sáng" },
+];
+
+export const HEADLINE_FONTS: Array<{ id: HeadlineFontId; label: string }> = [
+  { id: "display", label: "Hiện đại" },
+  { id: "sans", label: "Thanh thoát" },
+  { id: "serif", label: "Cổ điển" },
+];
+
+export const STUDIO_SCENE_STYLES: Array<{ id: StudioSceneStyleId; label: string }> = [
+  { id: "sunlight", label: "Nắng cửa sổ" },
+  { id: "aurora", label: "Cực quang" },
+  { id: "bokeh", label: "Bokeh ấm" },
+  { id: "silk", label: "Lụa ánh kim" },
+  { id: "spotlight", label: "Sân khấu" },
+  { id: "waves", label: "Sóng lụa" },
+];
+
+export const SOUND_STINGS: Array<{ id: Exclude<SoundStingId, "custom">; label: string }> = [
   { id: "none", label: "Tắt" },
   { id: "whoosh-chime", label: "Gió & Chuông" },
   { id: "bass-impact", label: "Bass đóng dấu" },
@@ -208,6 +250,38 @@ export const CURATED_BG_PHOTOS: CuratedBgPhoto[] = [
     isDark: true,
     defaultOverlay: 0.34,
     fallbackCss: "linear-gradient(135deg, #102514 0%, #090C09 100%)",
+  },
+  {
+    id: "bg-marble-spa",
+    name: "Cẩm thạch Spa",
+    src: "/src/assets/images/bg_marble_spa_1796887636952.jpg",
+    isDark: false,
+    defaultOverlay: 0.06,
+    fallbackCss: "linear-gradient(135deg, #FAF8F5 0%, #EAE4D9 100%)",
+  },
+  {
+    id: "bg-tech-studio",
+    name: "Studio công nghệ",
+    src: "/src/assets/images/bg_tech_studio_1796887641472.jpg",
+    isDark: true,
+    defaultOverlay: 0.3,
+    fallbackCss: "linear-gradient(135deg, #0E1F24 0%, #080B0E 100%)",
+  },
+  {
+    id: "bg-warm-wood",
+    name: "Bàn gỗ tiệm bánh",
+    src: "/src/assets/images/bg_warm_wood_1796887637250.jpg",
+    isDark: true,
+    defaultOverlay: 0.4,
+    fallbackCss: "linear-gradient(135deg, #543822 0%, #241810 100%)",
+  },
+  {
+    id: "bg-velvet-gold",
+    name: "Lụa xanh ánh vàng",
+    src: "/src/assets/images/bg_velvet_gold_1796887654428.jpg",
+    isDark: true,
+    defaultOverlay: 0.28,
+    fallbackCss: "linear-gradient(135deg, #0D291C 0%, #090B0A 100%)",
   },
 ];
 
@@ -310,6 +384,10 @@ export const DEFAULT_MOTION_CONFIG: MotionConfig = {
   preset: "kinetic-assembly",
   backdrop: "pure-white",
   logoColor: "original",
+  logoMaterial: "flat",
+  showReflection: false,
+  logoPosition: "center",
+  logoOpacity: 1.0,
   aspectRatio: "1:1",
   bgRemoval: "auto",
   bgTolerance: 36,
@@ -331,6 +409,12 @@ export const DEFAULT_MOTION_CONFIG: MotionConfig = {
   showChromatic: false,
   bgBlur: 4,
   bgOverlay: 0.35,
+  headlineText: "",
+  headlinePosition: "top",
+  headlineStyle: "slide-up",
+  headlineFont: "display",
+  headlineSize: 1.0,
+  enableOutro: false,
   locationBadge: "",
   ctaText: "",
   qrUrl: "",
