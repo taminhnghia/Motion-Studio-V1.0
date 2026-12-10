@@ -169,6 +169,7 @@ Trả lời bằng tiếng Việt ngắn gọn, rõ ràng (dạng gạch đầu 
     const vite = await createViteServer({
       server: {
         middlewareMode: true,
+        allowedHosts: true,
         hmr: process.env.DISABLE_HMR !== "true",
         ws: { server: httpServer },
       },
