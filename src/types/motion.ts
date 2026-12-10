@@ -1,0 +1,169 @@
+export type PresetId =
+  | "kinetic-assembly"
+  | "roast-loop"
+  | "vortex-converge"
+  | "luxury-sheen"
+  | "acoustic-wave"
+  | "brand-stamp"
+  | "flip-3d-reveal"
+  | "glitch-pulse"
+  | "origami-unfold"
+  | "magnetic-scatter"
+  | "liquid-ripple"
+  | "neon-flicker"
+  | "cinema-zoom"
+  | "pendulum-swing";
+
+export type PresetCategory = "all" | "intro" | "loop" | "bold";
+
+export type BackdropId =
+  | "pure-white"
+  | "editorial-paper"
+  | "roar-forest"
+  | "espresso-noir"
+  | "brand-soft"
+  | "brand-deep"
+  | "transparent";
+
+export type LogoColorId = "original" | "ivory" | "burnished-gold" | "emerald-bright";
+
+export type AspectRatioId = "1:1" | "16:9" | "9:16" | "4:3";
+
+export type BgRemovalMode = "auto" | "light" | "dark" | "none";
+
+export type SplitMode = "smart" | "detailed" | "whole";
+
+export type ParticleStyle = "none" | "mosaic" | "sparkle" | "steam" | "confetti";
+
+export type AuraStyle = "none" | "halo" | "orbit-ring" | "radar-pulse" | "frame-draw";
+
+export type SoundStingId =
+  | "none"
+  | "whoosh-chime"
+  | "bass-impact"
+  | "cafe-warm"
+  | "digital-pulse";
+
+export type MockupMode = "none" | "avatar" | "reels" | "tv";
+
+export interface MotionConfig {
+  preset: PresetId;
+  backdrop: BackdropId;
+  logoColor: LogoColorId;
+  aspectRatio: AspectRatioId;
+  bgRemoval: BgRemovalMode;
+  bgTolerance: number; // 10 to 85
+  bgRemoveHoles: boolean;
+  bgDefringe: boolean;
+  logoSharpen: number; // 0 to 1
+  logoContrast: number; // 0.85 to 1.4
+  logoVibrance: number; // 0.8 to 1.5
+  splitMode: SplitMode;
+  particleStyle: ParticleStyle;
+  auraStyle: AuraStyle;
+  soundSting: SoundStingId;
+  durationSec: number;
+  speed: number;
+  intensity: number; // 0.4 to 1.5
+  scale: number; // 0.5 to 0.86
+  showSheen: boolean;
+  showShadow: boolean;
+  showChromatic: boolean;
+  /** Photo backdrop tuning */
+  bgBlur: number; // 0 to 16 px
+  bgOverlay: number; // 0 to 0.8 opacity
+  /** End-card info & scannable QR code */
+  locationBadge: string;
+  ctaText: string;
+  qrUrl: string;
+  qrLabel: string;
+}
+
+export interface SavedBrandPreset {
+  id: string;
+  name: string;
+  createdAt: number;
+  builtIn?: boolean;
+  config: MotionConfig;
+}
+
+export interface PresetMeta {
+  id: PresetId;
+  name: string;
+  subtitle: string;
+  category: Exclude<PresetCategory, "all">;
+  seamlessLoop: boolean;
+  defaultDuration: number;
+}
+
+export interface BackdropMeta {
+  id: BackdropId;
+  name: string;
+  bgHex: string;
+  bgSecondaryHex: string;
+  isDark: boolean;
+  isTransparent?: boolean;
+  isDynamicBrand?: boolean;
+  recommendedLogoColor: LogoColorId;
+}
+
+export interface LogoColorMeta {
+  id: LogoColorId;
+  name: string;
+  hex: string | null; // null = keep original logo colors
+}
+
+export interface AspectRatioMeta {
+  id: AspectRatioId;
+  label: string;
+  usage: string;
+  width: number;
+  height: number;
+}
+
+export type SegmentZone = "emblem-arc" | "emblem-block" | "wordmark" | "tagline";
+
+export interface LogoSegment {
+  id: number;
+  zone: SegmentZone;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  cx: number;
+  cy: number;
+  area: number;
+  angle: number;
+  radius: number;
+  orderInZone: number;
+  zoneCount: number;
+  canvas: HTMLCanvasElement;
+  tintedCache: Map<string, HTMLCanvasElement>;
+}
+
+export interface SegmentedLogo {
+  sourceWidth: number;
+  sourceHeight: number;
+  bounds: { x: number; y: number; w: number; h: number };
+  emblemCenter: { x: number; y: number };
+  emblemRadius: number;
+  /** Extracted RGB dominant color from the uploaded logo */
+  dominantRgb: [number, number, number];
+  /** Secondary harmonious RGB extracted or derived */
+  secondaryRgb: [number, number, number];
+  segments: LogoSegment[];
+  fullCanvas: HTMLCanvasElement;
+  fullTintedCache: Map<string, HTMLCanvasElement>;
+}
+
+export interface MapsPlace {
+  title: string;
+  uri: string;
+  placeId?: string;
+  snippets: string[];
+}
+
+export interface MapsSearchResponse {
+  text: string;
+  places: MapsPlace[];
+}

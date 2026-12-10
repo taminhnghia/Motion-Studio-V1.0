@@ -1,0 +1,6 @@
+{
+  "name": "ROAR Motion Studio",
+  "description": "Xưởng tạo ảnh logo chuyển động cho ROAR COFFEE — xuất ảnh động GIF, video WebM 60fps và tìm kiếm địa điểm cửa hàng qua Google Maps.",
+  "requestFramePermissions": ["geolocation"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
