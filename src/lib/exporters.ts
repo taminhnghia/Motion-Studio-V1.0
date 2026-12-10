@@ -11,6 +11,7 @@ export interface GifExportOptions {
   fps: number;
   filenamePrefix?: string;
   customBgImage?: HTMLImageElement | null;
+  beatEnvelope?: number[] | null;
   onProgress?: (pct: number) => void;
 }
 
@@ -19,12 +20,14 @@ export interface VideoExportOptions {
   filenamePrefix?: string;
   customBgImage?: HTMLImageElement | null;
   customAudioBuffer?: AudioBuffer | null;
+  beatEnvelope?: number[] | null;
   onProgress?: (pct: number) => void;
 }
 
 export interface BrandPackZipOptions {
   filenamePrefix?: string;
   customBgImage?: HTMLImageElement | null;
+  beatEnvelope?: number[] | null;
   progress01: number;
   onProgress?: (pct: number, stepLabel: string) => void;
 }
@@ -98,7 +101,7 @@ export function getSupportedVideoFormat(): VideoFormatInfo {
 /**
  * Internal helper that encodes an animated GIF into a Uint8Array (reused by both single GIF export & ZIP pack).
  */
-async function buildAnimatedGifBytes(
+export async function buildAnimatedGifBytes(
   logo: SegmentedLogo,
   config: MotionConfig,
   options: {
@@ -106,6 +109,7 @@ async function buildAnimatedGifBytes(
     fps: number;
     customBgImage?: HTMLImageElement | null;
     qrCanvas: HTMLCanvasElement | null;
+    beatEnvelope?: number[] | null;
     onFrameProgress?: (frac: number) => void;
   }
 ): Promise<Uint8Array> {
@@ -134,6 +138,7 @@ async function buildAnimatedGifBytes(
     renderMotionFrame(ctx, width, height, progress01, config, logo, {
       customBgImage: options.customBgImage,
       qrCanvas: options.qrCanvas,
+      beatEnvelope: options.beatEnvelope,
     });
     const { data } = ctx.getImageData(0, 0, width, height);
 
@@ -178,11 +183,15 @@ async function buildAnimatedGifBytes(
   return copy;
 }
 
-async function buildFramePngBlob(
+export async function buildFramePngBlob(
   logo: SegmentedLogo,
   config: MotionConfig,
   progress01: number,
-  options: { customBgImage?: HTMLImageElement | null; qrCanvas: HTMLCanvasElement | null }
+  options: {
+    customBgImage?: HTMLImageElement | null;
+    qrCanvas: HTMLCanvasElement | null;
+    beatEnvelope?: number[] | null;
+  }
 ): Promise<Blob> {
   const ratio = getAspectRatioMeta(config.aspectRatio);
   const canvas = document.createElement("canvas");
@@ -194,6 +203,7 @@ async function buildFramePngBlob(
   renderMotionFrame(ctx, canvas.width, canvas.height, progress01, config, logo, {
     customBgImage: options.customBgImage,
     qrCanvas: options.qrCanvas,
+    beatEnvelope: options.beatEnvelope,
   });
 
   return new Promise<Blob>((resolve, reject) => {
@@ -218,6 +228,7 @@ export async function exportAnimatedGif(
     fps: options.fps,
     customBgImage: options.customBgImage,
     qrCanvas,
+    beatEnvelope: options.beatEnvelope,
     onFrameProgress: (frac) => options.onProgress?.(Math.round(frac * 100)),
   });
 
@@ -255,6 +266,7 @@ export async function exportAnimatedVideo(
   renderMotionFrame(ctx, width, height, 0, config, logo, {
     customBgImage: options.customBgImage,
     qrCanvas,
+    beatEnvelope: options.beatEnvelope,
   });
 
   const videoStream = canvas.captureStream(options.fps);
@@ -320,6 +332,7 @@ export async function exportAnimatedVideo(
         {
           customBgImage: options.customBgImage,
           qrCanvas,
+          beatEnvelope: options.beatEnvelope,
         }
       );
       options.onProgress?.(Math.min(99, Math.round(progress01 * 100)));
@@ -381,6 +394,7 @@ export async function exportBrandPackZip(
       fps: 18,
       customBgImage: options.customBgImage,
       qrCanvas,
+      beatEnvelope: options.beatEnvelope,
       onFrameProgress: (f) => options.onProgress?.(Math.round(f * 30), "Đang tạo Avatar 1:1 GIF..."),
     }
   );
@@ -396,6 +410,7 @@ export async function exportBrandPackZip(
       fps: 16,
       customBgImage: options.customBgImage,
       qrCanvas,
+      beatEnvelope: options.beatEnvelope,
       onFrameProgress: (f) =>
         options.onProgress?.(30 + Math.round(f * 30), "Đang tạo Reels/TikTok 9:16..."),
     }
@@ -412,6 +427,7 @@ export async function exportBrandPackZip(
       fps: 16,
       customBgImage: options.customBgImage,
       qrCanvas,
+      beatEnvelope: options.beatEnvelope,
       onFrameProgress: (f) =>
         options.onProgress?.(60 + Math.round(f * 26), "Đang tạo Màn hình TV 16:9..."),
     }

@@ -1,13 +1,18 @@
 import { useRef, useState } from "react";
 import {
+  Activity,
   Archive,
+  Briefcase,
   Download,
   Film,
+  FolderOpen,
   Image as ImageIcon,
   Music,
   Paintbrush,
   QrCode,
   RotateCcw,
+  Save,
+  ShieldAlert,
   Sparkles,
   Trash2,
   Type,
@@ -38,6 +43,7 @@ import {
   type CuratedBgPhoto,
 } from "../lib/motionPresets";
 import { getSupportedVideoFormat } from "../lib/exporters";
+import { VoiceoverRecorderCard } from "./VoiceoverRecorderCard";
 
 export type InspectorTab = "motion" | "style" | "endcard" | "export";
 
@@ -56,6 +62,7 @@ interface StudioInspectorProps {
   bgPhotoLabel: string | null;
   customAudioName: string | null;
   customAudioError: string | null;
+  beatEnvelope?: number[] | null;
   exportState: {
     active: boolean;
     kind: "gif" | "video" | "zip" | null;
@@ -81,7 +88,10 @@ interface StudioInspectorProps {
   onExportVideo: () => void;
   onExportPng: () => void;
   onExportZipPack: () => void;
+  onExportDeliveryKit: () => void;
   onQuickExport: (target: QuickExportTarget) => void;
+  onExportProjectJson: () => void;
+  onImportProjectJson: (file: File) => void;
 }
 
 export function StudioInspector({
@@ -97,6 +107,7 @@ export function StudioInspector({
   bgPhotoLabel,
   customAudioName,
   customAudioError,
+  beatEnvelope,
   exportState,
   onUpdateConfig,
   onSelectBackdrop,
@@ -115,11 +126,15 @@ export function StudioInspector({
   onExportVideo,
   onExportPng,
   onExportZipPack,
+  onExportDeliveryKit,
   onQuickExport,
+  onExportProjectJson,
+  onImportProjectJson,
 }: StudioInspectorProps) {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const bgFileInputRef = useRef<HTMLInputElement | null>(null);
   const audioFileInputRef = useRef<HTMLInputElement | null>(null);
+  const projectFileInputRef = useRef<HTMLInputElement | null>(null);
   const [gifQuality, setGifQuality] = useState<"standard" | "hd">("standard");
   const [sceneStyle, setSceneStyle] = useState<StudioSceneStyleId>("sunlight");
   const [scenePrompt, setScenePrompt] = useState("");
@@ -167,6 +182,17 @@ export function StudioInspector({
         onChange={(e) => {
           const file = e.target.files?.[0];
           if (file) onUploadCustomAudio(file);
+          e.target.value = "";
+        }}
+      />
+      <input
+        ref={projectFileInputRef}
+        type="file"
+        accept="application/json,.json"
+        className="hidden"
+        onChange={(e) => {
+          const file = e.target.files?.[0];
+          if (file) onImportProjectJson(file);
           e.target.value = "";
         }}
       />
@@ -424,6 +450,75 @@ export function StudioInspector({
               {customAudioError && (
                 <p className="text-[11px] text-[#991B1B]">{customAudioError}</p>
               )}
+
+              {/* Free Browser Voiceover Recorder -> Auto-muxed into WebM + Beat Sync */}
+              <VoiceoverRecorderCard
+                onApplyVoiceoverFile={onUploadCustomAudio}
+                onEnableBeatSync={() =>
+                  onUpdateConfig({ enableBeatSync: true, soundSting: "custom" })
+                }
+              />
+
+              {/* Audio Beat Sync Controls (100% Free Web Audio API) */}
+              <div className="mt-1 rounded-xl bg-[#F8F9F7] border border-[#E7EAE5] p-2 flex flex-col gap-1.5">
+                <button
+                  type="button"
+                  aria-pressed={config.enableBeatSync}
+                  onClick={() => onUpdateConfig({ enableBeatSync: !config.enableBeatSync })}
+                  className={`w-full inline-flex items-center justify-between gap-2 px-2 min-h-[30px] text-[11px] font-semibold rounded-lg border transition-colors cursor-pointer ${
+                    config.enableBeatSync
+                      ? "border-[#0D4F09] bg-[#0D4F09] text-white"
+                      : "border-[#DFE3DE] bg-white text-[#2C332C]"
+                  }`}
+                >
+                  <span className="inline-flex items-center gap-1.5">
+                    <Activity className="w-3.5 h-3.5" />
+                    <span>Nhảy theo nhịp nhạc (Beat Sync)</span>
+                  </span>
+                  <span>{config.enableBeatSync ? "Bật" : "Tắt"}</span>
+                </button>
+
+                {config.enableBeatSync && (
+                  <>
+                    <div className="flex items-end gap-[2px] h-6 px-1 pt-1">
+                      {(beatEnvelope && beatEnvelope.length > 0
+                        ? beatEnvelope.filter((_, idx) => idx % 2 === 0)
+                        : Array.from({ length: 32 }, (_, idx) =>
+                            0.18 + 0.72 * Math.abs(Math.sin(idx * 0.55))
+                          )
+                      ).map((v, i) => (
+                        <span
+                          key={i}
+                          className="flex-1 rounded-xs bg-[#0D4F09]/65"
+                          style={{ height: `${Math.max(15, Math.round(v * 100))}%` }}
+                        />
+                      ))}
+                    </div>
+                    <div className="flex flex-col gap-0.5">
+                      <div className="flex items-center justify-between text-[10px]">
+                        <label htmlFor="beat-sens-slider" className="font-medium text-[#4F574F]">
+                          Độ nảy theo nhịp Bass/Beat
+                        </label>
+                        <span className="font-mono-nums text-[#141714]">
+                          {Math.round(config.beatSensitivity * 100)}%
+                        </span>
+                      </div>
+                      <input
+                        id="beat-sens-slider"
+                        type="range"
+                        min={0.25}
+                        max={1.5}
+                        step={0.05}
+                        value={config.beatSensitivity}
+                        onChange={(e) =>
+                          onUpdateConfig({ beatSensitivity: Number(e.target.value) })
+                        }
+                        className="studio-slider w-full"
+                      />
+                    </div>
+                  </>
+                )}
+              </div>
             </div>
 
             {/* Motion Sliders + Outro Toggle */}
@@ -1295,6 +1390,45 @@ export function StudioInspector({
                     : "Tải trọn bộ nhận diện (.ZIP)"}
                 </span>
               </button>
+
+              <button
+                type="button"
+                disabled={exportState.active}
+                onClick={onExportDeliveryKit}
+                className="w-full inline-flex items-center justify-center gap-2 px-3 min-h-[36px] lg:min-h-[32px] text-[11px] font-semibold text-[#0D4F09] bg-white hover:bg-[#E7F2E6] border border-[#BFD9BC] disabled:opacity-60 rounded-lg transition-colors cursor-pointer"
+              >
+                <Briefcase className="w-3.5 h-3.5" />
+                <span>Gói Bàn Giao Khách Hàng + Trang HTML (.ZIP)</span>
+              </button>
+            </div>
+
+            {/* Client Proof Watermark Mode (Before Payment) */}
+            <div className="rounded-xl bg-[#FDFBF5] border border-[#E9DFC5] p-2.5 flex flex-col gap-1.5">
+              <button
+                type="button"
+                aria-pressed={config.proofMode}
+                onClick={() => onUpdateConfig({ proofMode: !config.proofMode })}
+                className={`w-full inline-flex items-center justify-between gap-2 px-2 min-h-[30px] text-[11px] font-semibold rounded-lg border transition-colors cursor-pointer ${
+                  config.proofMode
+                    ? "border-[#B45309] bg-[#B45309] text-white"
+                    : "border-[#E3D8BA] bg-white text-[#5C4813]"
+                }`}
+              >
+                <span className="inline-flex items-center gap-1.5">
+                  <ShieldAlert className="w-3.5 h-3.5" />
+                  <span>Chế độ Duyệt mẫu (Đóng dấu bản quyền)</span>
+                </span>
+                <span>{config.proofMode ? "Đang bật" : "Tắt"}</span>
+              </button>
+              {config.proofMode && (
+                <input
+                  type="text"
+                  value={config.proofText}
+                  onChange={(e) => onUpdateConfig({ proofText: e.target.value })}
+                  placeholder="BẢN XEM TRƯỚC · CHƯA THANH TOÁN"
+                  className="w-full px-2 py-1.5 text-base sm:text-[11px] text-[#141714] bg-white border border-[#E3D8BA] rounded-lg focus:outline-none focus:border-[#B45309]"
+                />
+              )}
             </div>
 
             {/* Quick Platform One-Click Exports */}
@@ -1417,6 +1551,31 @@ export function StudioInspector({
                 {exportState.lastSaved}
               </p>
             )}
+
+            {/* Portable Project Snapshot (.roar.json) */}
+            <div className="pt-2.5 border-t border-[#ECEEEB] flex flex-col gap-1.5">
+              <span className="text-xs font-semibold text-[#141714]">
+                Sao lưu & Chia sẻ dự án (.JSON)
+              </span>
+              <div className="grid grid-cols-2 gap-1.5">
+                <button
+                  type="button"
+                  onClick={onExportProjectJson}
+                  className="inline-flex items-center justify-center gap-1.5 px-2 min-h-[34px] lg:min-h-[30px] text-[11px] font-medium text-[#141714] bg-[#F5F7F4] hover:bg-[#EAF0E8] border border-[#E3E6E1] rounded-lg cursor-pointer"
+                >
+                  <Save className="w-3.5 h-3.5 text-[#0D4F09]" />
+                  <span>Lưu dự án</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => projectFileInputRef.current?.click()}
+                  className="inline-flex items-center justify-center gap-1.5 px-2 min-h-[34px] lg:min-h-[30px] text-[11px] font-medium text-[#141714] bg-[#F5F7F4] hover:bg-[#EAF0E8] border border-[#E3E6E1] rounded-lg cursor-pointer"
+                >
+                  <FolderOpen className="w-3.5 h-3.5 text-[#0D4F09]" />
+                  <span>Mở dự án</span>
+                </button>
+              </div>
+            </div>
           </div>
         )}
       </div>

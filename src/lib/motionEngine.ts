@@ -1,4 +1,5 @@
 import type { LogoSegment, MotionConfig, SegmentedLogo } from "../types/motion";
+import { getBuiltInStingEnvelope, sampleBeatEnergy } from "./audioBeatSync";
 import { getTintedCanvas } from "./logoSegmenter";
 import { getBackdropMeta, getLogoColorMeta } from "./motionPresets";
 
@@ -960,6 +961,7 @@ function renderParticleLayer(
 export interface RenderMotionExtras {
   customBgImage?: HTMLImageElement | null;
   qrCanvas?: HTMLCanvasElement | null;
+  beatEnvelope?: number[] | null;
 }
 
 function mixRgb(
@@ -1022,6 +1024,17 @@ export function renderMotionFrame(
   const outroEase = easeInOutCubic(outroP);
   const outroAlpha = 1 - outroEase;
   const outroScale = 1 - outroEase * 0.1;
+
+  // Audio Beat Sync reactive energy (100% free Web Audio API envelope)
+  const activeEnvelope = config.enableBeatSync
+    ? extras?.beatEnvelope && extras.beatEnvelope.length > 0
+      ? extras.beatEnvelope
+      : getBuiltInStingEnvelope(config.soundSting)
+    : null;
+  const beatEnergy = config.enableBeatSync
+    ? Math.min(1.5, sampleBeatEnergy(activeEnvelope, t) * (config.beatSensitivity ?? 0.85))
+    : 0;
+  const beatScaleBoost = 1 + beatEnergy * 0.085;
 
   ctx.save();
   ctx.clearRect(0, 0, width, height);
@@ -1162,6 +1175,14 @@ export function renderMotionFrame(
     targetBoxY = height - Math.max(marginY, reserveBottom + marginY * 0.35) - drawH;
   }
 
+  // Apply Interactive Canvas Composer free-drag offsets (if configured)
+  if (typeof config.logoOffsetX === "number" && config.logoOffsetX !== 0) {
+    targetBoxX += Math.max(-0.45, Math.min(0.45, config.logoOffsetX)) * width;
+  }
+  if (typeof config.logoOffsetY === "number" && config.logoOffsetY !== 0) {
+    targetBoxY += Math.max(-0.45, Math.min(0.45, config.logoOffsetY)) * height;
+  }
+
   const originX = targetBoxX - logo.bounds.x * fitScale;
   const originY = targetBoxY - logo.bounds.y * fitScale;
 
@@ -1187,6 +1208,27 @@ export function renderMotionFrame(
       accentRgb,
       isDarkSurface
     );
+
+    // Beat Sync subtle radial shockwave pulse behind logo
+    if (beatEnergy > 0.06) {
+      const pulseR = Math.max(emblemScreenR * 1.45, Math.min(width, height) * 0.28) * (1 + beatEnergy * 0.26);
+      const bGrad = ctx.createRadialGradient(
+        emblemScreenX,
+        emblemScreenY,
+        pulseR * 0.08,
+        emblemScreenX,
+        emblemScreenY,
+        pulseR
+      );
+      const bPeak = Math.min(0.42, beatEnergy * (isDarkSurface ? 0.34 : 0.2));
+      bGrad.addColorStop(0, `rgba(${accentRgb}, ${bPeak.toFixed(3)})`);
+      bGrad.addColorStop(0.6, `rgba(${accentRgb}, ${(bPeak * 0.28).toFixed(3)})`);
+      bGrad.addColorStop(1, `rgba(${accentRgb}, 0)`);
+      ctx.save();
+      ctx.fillStyle = bGrad;
+      ctx.fillRect(0, 0, width, height);
+      ctx.restore();
+    }
 
     // 3. Preset-specific Impact Rings
     if (
@@ -1380,15 +1422,16 @@ export function renderMotionFrame(
       }
     }
 
-    // Apply Outro scale & master opacity around logo center when compositing onto main stage
+    // Apply Outro & Beat Sync scale around logo center when compositing onto main stage
     const logoCenterX = targetBoxX + drawW * 0.5;
     const logoCenterY = targetBoxY + drawH * 0.5;
+    const totalLogoScale = outroScale * beatScaleBoost;
 
     ctx.save();
     ctx.globalAlpha = logoMasterAlpha;
-    if (outroScale < 0.999) {
+    if (Math.abs(totalLogoScale - 1) > 0.001) {
       ctx.translate(logoCenterX, logoCenterY);
-      ctx.scale(outroScale, outroScale);
+      ctx.scale(totalLogoScale, totalLogoScale);
       ctx.translate(-logoCenterX, -logoCenterY);
     }
 
@@ -1588,8 +1631,17 @@ export function renderMotionFrame(
         ctx.shadowBlur = 8;
       }
 
+      const headOffX =
+        typeof config.headlineOffsetX === "number"
+          ? Math.max(-0.42, Math.min(0.42, config.headlineOffsetX)) * width
+          : 0;
+      const headOffY =
+        typeof config.headlineOffsetY === "number"
+          ? Math.max(-0.42, Math.min(0.42, config.headlineOffsetY)) * height
+          : 0;
+
       ctx.globalAlpha = clamp01(alpha);
-      ctx.translate(width * 0.5, headY + dy);
+      ctx.translate(width * 0.5 + headOffX, headY + dy + headOffY);
       if (sc !== 1) ctx.scale(sc, sc);
       ctx.fillStyle = textColor;
       ctx.fillText(displayStr, 0, 0);
@@ -1745,6 +1797,35 @@ export function renderMotionFrame(
         ctx.restore();
       }
     }
+  }
+
+  // 10. Client Proof Watermark Overlay (when proofMode is active before client payment)
+  if (config.proofMode) {
+    const label = (config.proofText || "BẢN XEM TRƯỚC · CHƯA THANH TOÁN").trim().toUpperCase();
+    const minSide = Math.min(width, height);
+    const wmFont = Math.max(13, Math.round(minSide * 0.032));
+    ctx.save();
+    ctx.translate(width * 0.5, height * 0.5);
+    ctx.rotate(-Math.PI / 6);
+    ctx.font = `700 ${wmFont}px "Outfit", "Plus Jakarta Sans", sans-serif`;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    const strokeCol = isDarkSurface ? "rgba(0, 0, 0, 0.32)" : "rgba(255, 255, 255, 0.48)";
+    const fillCol = isDarkSurface ? "rgba(255, 255, 255, 0.24)" : "rgba(20, 23, 20, 0.16)";
+    const stepX = Math.max(wmFont * 13, width * 0.55);
+    const stepY = Math.max(wmFont * 4.2, height * 0.22);
+
+    for (let y = -height; y <= height; y += stepY) {
+      for (let x = -width; x <= width; x += stepX) {
+        const offsetX = Math.round(y / stepY) % 2 === 0 ? 0 : stepX * 0.5;
+        ctx.lineWidth = Math.max(1.5, wmFont * 0.08);
+        ctx.strokeStyle = strokeCol;
+        ctx.strokeText(label, x + offsetX, y);
+        ctx.fillStyle = fillCol;
+        ctx.fillText(label, x + offsetX, y);
+      }
+    }
+    ctx.restore();
   }
 
   ctx.restore();

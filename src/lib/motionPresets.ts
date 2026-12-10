@@ -419,6 +419,10 @@ export const DEFAULT_MOTION_CONFIG: MotionConfig = {
   ctaText: "",
   qrUrl: "",
   qrLabel: "Quét mã QR",
+  enableBeatSync: false,
+  beatSensitivity: 0.85,
+  proofMode: false,
+  proofText: "BẢN XEM TRƯỚC · CHƯA THANH TOÁN",
 };
 
 export function getBackdropMeta(id: MotionConfig["backdrop"]): BackdropMeta {

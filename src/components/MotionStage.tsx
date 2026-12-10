@@ -1,8 +1,9 @@
-import { useEffect, useRef, useState, type DragEvent } from "react";
+import { useEffect, useRef, useState, type DragEvent, type PointerEvent as ReactPointerEvent } from "react";
 import {
   Heart,
   Maximize2,
   MessageCircle,
+  Move,
   Pause,
   Play,
   Repeat,
@@ -30,6 +31,7 @@ interface MotionStageProps {
   logoLoading: boolean;
   logoError: string | null;
   customBgImage: HTMLImageElement | null;
+  beatEnvelope?: number[] | null;
   config: MotionConfig;
   mockupMode: MockupMode;
   soundEnabled: boolean;
@@ -45,6 +47,7 @@ interface MotionStageProps {
   onSelectRatio: (ratio: MotionConfig["aspectRatio"]) => void;
   onSelectMockupMode: (mode: MockupMode) => void;
   onUploadLogo: (file: File) => void;
+  onUpdateConfig?: (patch: Partial<MotionConfig>) => void;
   onOpenLightbox: () => void;
   onCloseLightbox: () => void;
 }
@@ -62,6 +65,7 @@ export function MotionStage({
   logoLoading,
   logoError,
   customBgImage,
+  beatEnvelope,
   config,
   mockupMode,
   soundEnabled,
@@ -77,6 +81,7 @@ export function MotionStage({
   onSelectRatio,
   onSelectMockupMode,
   onUploadLogo,
+  onUpdateConfig,
   onOpenLightbox,
   onCloseLightbox,
 }: MotionStageProps) {
@@ -89,6 +94,76 @@ export function MotionStage({
   const [boxSize, setBoxSize] = useState({ w: 480, h: 360 });
   const [lightboxSize, setLightboxSize] = useState({ w: 720, h: 540 });
   const [qrTick, setQrTick] = useState(0);
+
+  // Interactive Canvas Composer State (Drag logo / headline + smart center snap guides)
+  const [composeMode, setComposeMode] = useState(false);
+  const [composeTarget, setComposeTarget] = useState<"logo" | "headline">("logo");
+  const [snapGuides, setSnapGuides] = useState<{ x: boolean; y: boolean }>({ x: false, y: false });
+  const dragOriginRef = useRef<{
+    pointerId: number;
+    startX: number;
+    startY: number;
+    initOffX: number;
+    initOffY: number;
+    stageW: number;
+    stageH: number;
+  } | null>(null);
+
+  const hasCustomLayoutOffsets =
+    (config.logoOffsetX ?? 0) !== 0 ||
+    (config.logoOffsetY ?? 0) !== 0 ||
+    (config.headlineOffsetX ?? 0) !== 0 ||
+    (config.headlineOffsetY ?? 0) !== 0;
+
+  const handleComposePointerDown = (e: ReactPointerEvent<HTMLCanvasElement>) => {
+    if (!composeMode || !onUpdateConfig) return;
+    const rect = e.currentTarget.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) return;
+    e.currentTarget.setPointerCapture(e.pointerId);
+    const isLogo = composeTarget === "logo" || !config.headlineText.trim();
+    dragOriginRef.current = {
+      pointerId: e.pointerId,
+      startX: e.clientX,
+      startY: e.clientY,
+      initOffX: isLogo ? config.logoOffsetX ?? 0 : config.headlineOffsetX ?? 0,
+      initOffY: isLogo ? config.logoOffsetY ?? 0 : config.headlineOffsetY ?? 0,
+      stageW: rect.width,
+      stageH: rect.height,
+    };
+  };
+
+  const handleComposePointerMove = (e: ReactPointerEvent<HTMLCanvasElement>) => {
+    const drag = dragOriginRef.current;
+    if (!drag || !composeMode || !onUpdateConfig) return;
+    const dx = (e.clientX - drag.startX) / drag.stageW;
+    const dy = (e.clientY - drag.startY) / drag.stageH;
+    let nextX = Math.max(-0.42, Math.min(0.42, drag.initOffX + dx));
+    let nextY = Math.max(-0.42, Math.min(0.42, drag.initOffY + dy));
+
+    const snapThreshold = 0.018;
+    const snappedX = Math.abs(nextX) < snapThreshold;
+    const snappedY = Math.abs(nextY) < snapThreshold;
+    if (snappedX) nextX = 0;
+    if (snappedY) nextY = 0;
+    setSnapGuides({ x: snappedX, y: snappedY });
+
+    const isLogo = composeTarget === "logo" || !config.headlineText.trim();
+    if (isLogo) {
+      onUpdateConfig({ logoOffsetX: Number(nextX.toFixed(4)), logoOffsetY: Number(nextY.toFixed(4)) });
+    } else {
+      onUpdateConfig({
+        headlineOffsetX: Number(nextX.toFixed(4)),
+        headlineOffsetY: Number(nextY.toFixed(4)),
+      });
+    }
+  };
+
+  const handleComposePointerUp = (e: ReactPointerEvent<HTMLCanvasElement>) => {
+    if (dragOriginRef.current?.pointerId === e.pointerId) {
+      dragOriginRef.current = null;
+      setSnapGuides({ x: false, y: false });
+    }
+  };
 
   const ratioMeta = getAspectRatioMeta(config.aspectRatio);
   const backdropMeta = getBackdropMeta(config.backdrop);
@@ -167,6 +242,7 @@ export function MotionStage({
       renderMotionFrame(ctx, targetW, targetH, progress, config, logo, {
         customBgImage,
         qrCanvas,
+        beatEnvelope,
       });
     };
 
@@ -174,7 +250,7 @@ export function MotionStage({
     if (lightboxOpen) {
       drawToCanvas(lightboxCanvasRef.current, 1280);
     }
-  }, [logo, progress, config, ratioMeta, lightboxOpen, customBgImage, qrTick]);
+  }, [logo, progress, config, ratioMeta, lightboxOpen, customBgImage, beatEnvelope, qrTick]);
 
   useEffect(() => {
     if (!lightboxOpen) return;
@@ -293,9 +369,9 @@ export function MotionStage({
 
     return (
       <div
-        className={`rounded-xl overflow-hidden border border-[#E3E6E1] ${
-          showCheckerboard ? "checkerboard-stage" : ""
-        }`}
+        className={`relative rounded-xl overflow-hidden border ${
+          composeMode ? "border-[#0D4F09] ring-2 ring-[#0D4F09]/25" : "border-[#E3E6E1]"
+        } ${showCheckerboard ? "checkerboard-stage" : ""}`}
         style={{
           width: `${fittedStage.width}px`,
           height: `${fittedStage.height}px`,
@@ -303,9 +379,33 @@ export function MotionStage({
       >
         <canvas
           ref={canvasRef}
-          className="w-full h-full block"
+          onPointerDown={handleComposePointerDown}
+          onPointerMove={handleComposePointerMove}
+          onPointerUp={handleComposePointerUp}
+          onPointerCancel={handleComposePointerUp}
+          className={`w-full h-full block touch-none ${
+            composeMode ? "cursor-move" : ""
+          }`}
           aria-label={`Khung xem trước logo ${logoName} chuyển động`}
         />
+        {composeMode && (
+          <>
+            {/* Smart Center Snap Crosshair Guides */}
+            <div
+              className={`pointer-events-none absolute top-0 bottom-0 left-1/2 -translate-x-1/2 w-px transition-opacity ${
+                snapGuides.x ? "bg-[#0D4F09] opacity-90" : "bg-[#0D4F09]/20 opacity-50 border-l border-dashed border-[#0D4F09]/40"
+              }`}
+            />
+            <div
+              className={`pointer-events-none absolute left-0 right-0 top-1/2 -translate-y-1/2 h-px transition-opacity ${
+                snapGuides.y ? "bg-[#0D4F09] opacity-90" : "bg-[#0D4F09]/20 opacity-50 border-t border-dashed border-[#0D4F09]/40"
+              }`}
+            />
+            <div className="pointer-events-none absolute top-2 left-2 px-2 py-0.5 rounded-md bg-[#141714]/82 text-white text-[10px] font-medium">
+              Kéo thả tự do {composeTarget === "headline" && config.headlineText.trim() ? "Tiêu đề" : "Logo"} · Tự bắt tâm
+            </div>
+          </>
+        )}
       </div>
     );
   };
@@ -398,6 +498,22 @@ export function MotionStage({
         </div>
 
         <div className="flex items-center gap-1.5 text-xs text-[#5A625A] shrink-0">
+          {onUpdateConfig && mockupMode === "none" && (
+            <button
+              type="button"
+              aria-pressed={composeMode}
+              onClick={() => setComposeMode((v) => !v)}
+              className={`inline-flex items-center justify-center gap-1 px-2 min-h-[36px] lg:min-h-[30px] text-[11px] font-semibold rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                composeMode
+                  ? "bg-[#0D4F09] text-white"
+                  : "text-[#2C332C] bg-[#F2F4F1] hover:bg-[#E7EBE6]"
+              }`}
+              title="Bật chế độ kéo thả tự do vị trí Logo & Tiêu đề"
+            >
+              <Move className="w-3.5 h-3.5" />
+              <span className="hidden md:inline">Kéo bố cục</span>
+            </button>
+          )}
           <button
             type="button"
             onClick={() => stageFileInputRef.current?.click()}
@@ -418,6 +534,56 @@ export function MotionStage({
           </button>
         </div>
       </div>
+
+      {/* Interactive Canvas Composer Mini-Bar (only shown when composeMode is active) */}
+      {composeMode && onUpdateConfig && mockupMode === "none" && (
+        <div className="mt-2 px-2.5 py-1.5 rounded-xl bg-[#F2F7F1] border border-[#CFE4CD] flex flex-wrap items-center justify-between gap-2 text-[11px] shrink-0">
+          <div className="flex items-center gap-1.5">
+            <span className="font-semibold text-[#0D4F09]">Đang kéo:</span>
+            <button
+              type="button"
+              onClick={() => setComposeTarget("logo")}
+              className={`px-2 py-0.5 rounded-md font-semibold cursor-pointer ${
+                composeTarget === "logo" ? "bg-[#0D4F09] text-white" : "bg-white text-[#3F473F]"
+              }`}
+            >
+              Logo
+            </button>
+            <button
+              type="button"
+              disabled={!config.headlineText.trim()}
+              onClick={() => setComposeTarget("headline")}
+              className={`px-2 py-0.5 rounded-md font-semibold cursor-pointer disabled:opacity-45 ${
+                composeTarget === "headline" ? "bg-[#0D4F09] text-white" : "bg-white text-[#3F473F]"
+              }`}
+            >
+              Tiêu đề
+            </button>
+          </div>
+          <div className="flex items-center gap-2">
+            <span className="font-mono-nums text-[#4F574F]">
+              X: {Math.round(((composeTarget === "logo" ? config.logoOffsetX : config.headlineOffsetX) ?? 0) * 100)}% ·
+              Y: {Math.round(((composeTarget === "logo" ? config.logoOffsetY : config.headlineOffsetY) ?? 0) * 100)}%
+            </span>
+            {hasCustomLayoutOffsets && (
+              <button
+                type="button"
+                onClick={() =>
+                  onUpdateConfig({
+                    logoOffsetX: 0,
+                    logoOffsetY: 0,
+                    headlineOffsetX: 0,
+                    headlineOffsetY: 0,
+                  })
+                }
+                className="px-2 py-0.5 rounded-md bg-white border border-[#CFE4CD] text-[#0D4F09] font-semibold hover:bg-[#E7F3E5] cursor-pointer"
+              >
+                Căn giữa lại
+              </button>
+            )}
+          </div>
+        </div>
+      )}
 
       {/* Auto-Fit Canvas Stage */}
       <div

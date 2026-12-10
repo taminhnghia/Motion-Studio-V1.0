@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Archive, Download, RotateCcw, Upload } from "lucide-react";
+import { Archive, Box, Download, Image as ImageIcon, RotateCcw, Upload } from "lucide-react";
 import type { SegmentedLogo } from "../types/motion";
 import { loadImageElement } from "../lib/logoSegmenter";
+import { Mockup3DStudio } from "./Mockup3DStudio";
 import {
   PHYSICAL_MOCKUPS,
   exportAllMockupsZip,
@@ -16,6 +17,7 @@ import {
 
 interface MockupStudioProps {
   logo: SegmentedLogo | null;
+  activeBrandName?: string;
 }
 
 const INK_OPTIONS: Array<{ id: MockupLogoInk; label: string; dot: string }> = [
@@ -31,7 +33,8 @@ const BLEND_OPTIONS: Array<{ id: MockupBlendMode; label: string }> = [
   { id: "screen", label: "Nổi sáng" },
 ];
 
-export function MockupStudio({ logo }: MockupStudioProps) {
+export function MockupStudio({ logo, activeBrandName }: MockupStudioProps) {
+  const [studioMode, setStudioMode] = useState<"3d" | "2d">("3d");
   const [activeId, setActiveId] = useState<PhysicalMockupId>("paper-cup");
   const [customPhotoSrc, setCustomPhotoSrc] = useState<string | null>(null);
   const [loadedBg, setLoadedBg] = useState<HTMLImageElement | null>(null);
@@ -196,7 +199,46 @@ export function MockupStudio({ logo }: MockupStudioProps) {
   };
 
   return (
-    <div className="flex-1 lg:min-h-0 flex flex-col gap-3 lg:grid lg:grid-cols-[260px_minmax(0,1fr)_316px] xl:grid-cols-[280px_minmax(0,1fr)_336px]">
+    <div className="flex-1 lg:min-h-0 flex flex-col gap-2.5">
+      {/* Mode Switcher Bar: 3D Interactive 360° vs 2D Real Photo Mockups */}
+      <div className="shrink-0 flex flex-wrap items-center justify-between gap-2 bg-white border border-[#E3E6E1] rounded-xl px-3 py-1.5">
+        <div className="inline-flex items-center gap-1 p-0.5 bg-[#F2F4F1] rounded-lg">
+          <button
+            type="button"
+            onClick={() => setStudioMode("3d")}
+            className={`inline-flex items-center gap-1.5 px-3 min-h-[30px] text-xs font-semibold rounded-md transition-colors cursor-pointer ${
+              studioMode === "3d"
+                ? "bg-white text-[#0D4F09] shadow-xs"
+                : "text-[#5A625A] hover:text-[#141714]"
+            }`}
+          >
+            <Box className="w-3.5 h-3.5" />
+            <span>Mockup 3D xoay 360°</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setStudioMode("2d")}
+            className={`inline-flex items-center gap-1.5 px-3 min-h-[30px] text-xs font-semibold rounded-md transition-colors cursor-pointer ${
+              studioMode === "2d"
+                ? "bg-white text-[#0D4F09] shadow-xs"
+                : "text-[#5A625A] hover:text-[#141714]"
+            }`}
+          >
+            <ImageIcon className="w-3.5 h-3.5" />
+            <span>Mockup 2D ảnh thực tế</span>
+          </button>
+        </div>
+        <span className="text-[11px] text-[#5E665E]">
+          {studioMode === "3d"
+            ? "Xoay tương tác thời gian thực · Quay Video 360° (.WebM) & Chụp HD (.PNG)"
+            : "Tự động ướm logo lên ảnh sản phẩm thực tế & tải trọn bộ 4 mẫu (.ZIP)"}
+        </span>
+      </div>
+
+      {studioMode === "3d" ? (
+        <Mockup3DStudio logo={logo} activeBrandName={activeBrandName} />
+      ) : (
+        <div className="flex-1 lg:min-h-0 flex flex-col gap-3 lg:grid lg:grid-cols-[260px_minmax(0,1fr)_316px] xl:grid-cols-[280px_minmax(0,1fr)_336px]">
       <input
         ref={fileInputRef}
         type="file"
@@ -499,6 +541,8 @@ export function MockupStudio({ logo }: MockupStudioProps) {
           {exportMsg && <p className="text-[11px] text-[#0D4F09]">{exportMsg}</p>}
         </div>
       </aside>
+        </div>
+      )}
     </div>
   );
 }

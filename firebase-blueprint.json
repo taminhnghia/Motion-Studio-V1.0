@@ -1,0 +1,214 @@
+{
+  "entities": {
+    "BrandProfile": {
+      "title": "BrandProfile",
+      "description": "A saved client brand profile in the user's multi-brand workspace (metadata & motion config only, no large binary blobs).",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "brandName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "tagline": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "address": {
+          "type": "string",
+          "maxLength": 180
+        },
+        "hotline": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "qrUrl": {
+          "type": "string",
+          "maxLength": 400
+        },
+        "presetId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 48
+        },
+        "configJson": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 6000
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "ownerId",
+        "brandName",
+        "tagline",
+        "address",
+        "hotline",
+        "qrUrl",
+        "presetId",
+        "configJson",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AgencySettings": {
+      "title": "AgencySettings",
+      "description": "White-label agency profile & default client proof watermark configuration for the authenticated studio owner.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "studioName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "agencyHotline": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "agencyWebsite": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "agencyEmail": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "defaultProofText": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "studioName",
+        "agencyHotline",
+        "agencyWebsite",
+        "agencyEmail",
+        "defaultProofText",
+        "updatedAt"
+      ]
+    },
+    "ClientReview": {
+      "title": "ClientReview",
+      "description": "A shareable live motion preview review session created by a studio owner for client approval and timestamped feedback (contains no PII).",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "brandName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "studioName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "note": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "configJson": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 6000
+        },
+        "status": {
+          "type": "string",
+          "enum": ["pending", "approved", "changes_requested"]
+        },
+        "clientName": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "clientFeedback": {
+          "type": "string",
+          "maxLength": 600
+        },
+        "feedbackTimestampSec": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "ownerId",
+        "brandName",
+        "studioName",
+        "note",
+        "configJson",
+        "status",
+        "clientName",
+        "clientFeedback",
+        "feedbackTimestampSec",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/brands/{brandId}": {
+      "schema": {
+        "$ref": "#/entities/BrandProfile"
+      },
+      "description": "Private multi-brand client profiles scoped strictly to the owning authenticated user."
+    },
+    "/users/{userId}/settings/{settingId}": {
+      "schema": {
+        "$ref": "#/entities/AgencySettings"
+      },
+      "description": "Private white-label agency configuration scoped strictly to settingId == 'agency' under the owning authenticated user."
+    },
+    "/reviews/{reviewId}": {
+      "schema": {
+        "$ref": "#/entities/ClientReview"
+      },
+      "description": "Shareable live review sessions created by authenticated studio owners; clients view by exact unguessable reviewId and submit verified approval or timestamped revision feedback."
+    }
+  }
+}

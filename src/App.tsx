@@ -1,5 +1,15 @@
-import { useCallback, useEffect, useRef, useState } from "react";
-import { Download, Layers, MapPin, SlidersHorizontal, Sparkles } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import type { User } from "firebase/auth";
+import {
+  Briefcase,
+  Cloud,
+  Download,
+  Layers,
+  Link2,
+  MapPin,
+  SlidersHorizontal,
+  Sparkles,
+} from "lucide-react";
 import type {
   AuraStyle,
   BackdropId,
@@ -28,13 +38,30 @@ import {
   exportBrandPackZip,
   exportCurrentFramePng,
 } from "./lib/exporters";
+import { exportClientDeliveryKitZip } from "./lib/clientDeliveryKit";
 import { decodeCustomAudioFile, playLiveSoundSting } from "./lib/audioSting";
+import { extractBeatEnvelope } from "./lib/audioBeatSync";
 import { generateFreeStudioBackdrop } from "./lib/studioBackdropGen";
 import {
   deleteUserBrandPreset,
   loadSavedBrandPresets,
   saveUserBrandPreset,
 } from "./lib/savedPresets";
+import {
+  deleteCloudBrandProfile,
+  loadLocalAgencySettings,
+  loadLocalBrands,
+  saveCloudAgencySettings,
+  saveCloudBrandProfile,
+  saveLocalAgencySettings,
+  saveLocalBrands,
+  subscribeCloudAgencySettings,
+  subscribeCloudBrands,
+  type AgencyProfileSettings,
+  type BrandWorkspaceProfile,
+} from "./lib/brandCloudStore";
+import { signInWithGoogle, signOutUser, subscribeAuth } from "./lib/firebase";
+import { loadSavedLang, saveLang, UI_COPY, type AppLang } from "./lib/i18n";
 import { MotionStage } from "./components/MotionStage";
 import { PresetLibrary } from "./components/PresetLibrary";
 import {
@@ -49,13 +76,33 @@ import { MockupStudio } from "./components/MockupStudio";
 import { StickerStudio } from "./components/StickerStudio";
 import { SocialBannerStudio } from "./components/SocialBannerStudio";
 import { WebEmbedStudio } from "./components/WebEmbedStudio";
+import { BatchWatermarkStudio } from "./components/BatchWatermarkStudio";
+import { PosterStandeeStudio } from "./components/PosterStandeeStudio";
+import { BrandSheetStudio } from "./components/BrandSheetStudio";
+import { FaviconPackStudio } from "./components/FaviconPackStudio";
+import { PrintCardStudio } from "./components/PrintCardStudio";
+import { BioLinkStudio } from "./components/BioLinkStudio";
+import { ClientReviewModal } from "./components/ClientReviewModal";
+import { ClientReviewPage } from "./components/ClientReviewPage";
+import { WorkspaceModal } from "./components/WorkspaceModal";
+import { OfflineIndicator } from "./components/OfflineIndicator";
+import { exportProjectSnapshotJson, parseProjectSnapshotFile } from "./lib/projectFile";
 
 const DEFAULT_LOGO_NAME = "ROAR COFFEE (Logo mẫu)";
 
 type MobileSection = "presets" | "customize" | "export" | "suite" | "maps";
 type DesktopView = "studio" | "storyboard" | "mockup" | "toolkit" | "maps";
-type ToolkitTab = "sticker" | "banner" | "embed";
-type MobileSuiteTool = "storyboard" | "mockup" | "sticker" | "banner" | "embed";
+type ToolkitTab =
+  | "print-card"
+  | "bio-link"
+  | "brand-sheet"
+  | "batch-watermark"
+  | "poster"
+  | "favicon"
+  | "sticker"
+  | "banner"
+  | "embed";
+type MobileSuiteTool = "storyboard" | "mockup" | ToolkitTab;
 
 export default function App() {
   const [logoSrc, setLogoSrc] = useState<string>(DEFAULT_LOGO_PATH);
@@ -89,12 +136,181 @@ export default function App() {
   const [activeTab, setActiveTab] = useState<InspectorTab>("motion");
   const [mobileSection, setMobileSection] = useState<MobileSection>("presets");
   const [desktopView, setDesktopView] = useState<DesktopView>("studio");
-  const [toolkitTab, setToolkitTab] = useState<ToolkitTab>("sticker");
-  const [mobileSuiteTool, setMobileSuiteTool] = useState<MobileSuiteTool>("storyboard");
+  const [toolkitTab, setToolkitTab] = useState<ToolkitTab>("print-card");
+  const [mobileSuiteTool, setMobileSuiteTool] = useState<MobileSuiteTool>("print-card");
   const [isPlaying, setIsPlaying] = useState(true);
   const [loop, setLoop] = useState(true);
   const [progress, setProgress] = useState(0);
   const [lightboxOpen, setLightboxOpen] = useState(false);
+
+  // Commercial Workspace: Bilingual VI/EN, Firebase Auth, Multi-Brand Profiles & White-Label Agency
+  const [lang, setLang] = useState<AppLang>(() => loadSavedLang());
+  const [workspaceOpen, setWorkspaceOpen] = useState(false);
+  const [reviewModalOpen, setReviewModalOpen] = useState(false);
+  const [activeReviewId, setActiveReviewId] = useState<string | null>(() => {
+    try {
+      return new URLSearchParams(window.location.search).get("review");
+    } catch {
+      return null;
+    }
+  });
+  const [user, setUser] = useState<User | null>(null);
+  const [authBusy, setAuthBusy] = useState(false);
+  const [authError, setAuthError] = useState<string | null>(null);
+  const [brands, setBrands] = useState<BrandWorkspaceProfile[]>(() => loadLocalBrands());
+  const [activeBrandId, setActiveBrandId] = useState<string | null>(null);
+  const [agency, setAgency] = useState<AgencyProfileSettings>(() => loadLocalAgencySettings());
+
+  const t = UI_COPY[lang];
+  const activeBrand = useMemo(
+    () => brands.find((b) => b.id === activeBrandId) ?? null,
+    [brands, activeBrandId]
+  );
+
+  // Compute Beat Sync Energy Envelope whenever custom MP3/WAV or duration changes
+  const beatEnvelope = useMemo(() => {
+    if (!customAudioBuffer) return null;
+    const dur = Math.max(0.5, config.durationSec / Math.max(0.25, config.speed));
+    return extractBeatEnvelope(customAudioBuffer, dur, 64);
+  }, [customAudioBuffer, config.durationSec, config.speed]);
+
+  // Subscribe to Firebase Auth & Cloud Firestore Multi-Brand + White-Label Agency Sync
+  useEffect(() => {
+    const unsubAuth = subscribeAuth((nextUser) => {
+      setUser(nextUser);
+    });
+    return () => unsubAuth();
+  }, []);
+
+  useEffect(() => {
+    if (!user) return;
+    const unsubBrands = subscribeCloudBrands(
+      user.uid,
+      (cloudBrands) => setBrands(cloudBrands),
+      (msg) => setAuthError(msg)
+    );
+    const unsubAgency = subscribeCloudAgencySettings(user.uid, (cloudAgency) => {
+      setAgency(cloudAgency);
+    });
+    return () => {
+      unsubBrands();
+      unsubAgency();
+    };
+  }, [user]);
+
+  const handleChangeLang = useCallback((nextLang: AppLang) => {
+    setLang(nextLang);
+    saveLang(nextLang);
+  }, []);
+
+  const handleSignInGoogle = useCallback(async () => {
+    setAuthBusy(true);
+    setAuthError(null);
+    try {
+      await signInWithGoogle();
+    } catch (err: unknown) {
+      setAuthError(
+        err instanceof Error
+          ? "Không thể đăng nhập Google lúc này. Vui lòng thử lại."
+          : "Lỗi đăng nhập."
+      );
+    } finally {
+      setAuthBusy(false);
+    }
+  }, []);
+
+  const handleSignOut = useCallback(async () => {
+    try {
+      await signOutUser();
+    } catch {
+      // Ignore
+    }
+  }, []);
+
+  const handleSaveCurrentAsBrand = useCallback(
+    async (draft: {
+      id?: string;
+      brandName: string;
+      tagline: string;
+      address: string;
+      hotline: string;
+      qrUrl: string;
+    }) => {
+      const payload = {
+        ...draft,
+        config,
+      };
+      if (user) {
+        const saved = await saveCloudBrandProfile(user.uid, payload);
+        setActiveBrandId(saved.id);
+      } else {
+        const id =
+          draft.id || `brand_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
+        const entry: BrandWorkspaceProfile = {
+          id,
+          brandName: draft.brandName,
+          tagline: draft.tagline,
+          address: draft.address,
+          hotline: draft.hotline,
+          qrUrl: draft.qrUrl,
+          config,
+          updatedAtMs: Date.now(),
+        };
+        setBrands((prev) => {
+          const next = [entry, ...prev.filter((b) => b.id !== id)];
+          saveLocalBrands(next);
+          return next;
+        });
+        setActiveBrandId(id);
+      }
+    },
+    [user, config]
+  );
+
+  const handleSelectBrand = useCallback((brand: BrandWorkspaceProfile) => {
+    setActiveBrandId(brand.id);
+    setConfig({
+      ...DEFAULT_MOTION_CONFIG,
+      ...brand.config,
+      locationBadge: brand.address || brand.config.locationBadge,
+      ctaText: brand.hotline || brand.config.ctaText,
+      qrUrl: brand.qrUrl || brand.config.qrUrl,
+    });
+    progressRef.current = 0;
+    setProgress(0);
+    setIsPlaying(true);
+  }, []);
+
+  const handleDeleteBrand = useCallback(
+    async (id: string) => {
+      if (activeBrandId === id) setActiveBrandId(null);
+      if (user) {
+        await deleteCloudBrandProfile(user.uid, id);
+      } else {
+        setBrands((prev) => {
+          const next = prev.filter((b) => b.id !== id);
+          saveLocalBrands(next);
+          return next;
+        });
+      }
+    },
+    [user, activeBrandId]
+  );
+
+  const handleSaveAgency = useCallback(
+    async (next: AgencyProfileSettings) => {
+      setAgency(next);
+      saveLocalAgencySettings(next);
+      setConfig((prev) => ({
+        ...prev,
+        proofText: next.defaultProofText || prev.proofText,
+      }));
+      if (user) {
+        await saveCloudAgencySettings(user.uid, next);
+      }
+    },
+    [user]
+  );
 
   const [exportState, setExportState] = useState<{
     active: boolean;
@@ -527,7 +743,7 @@ export default function App() {
         const buffer = await decodeCustomAudioFile(file);
         setCustomAudioBuffer(buffer);
         setCustomAudioName(file.name || "Nhạc riêng");
-        setConfig((prev) => ({ ...prev, soundSting: "custom" }));
+        setConfig((prev) => ({ ...prev, soundSting: "custom", enableBeatSync: true }));
         if (soundEnabled) {
           playLiveSoundSting(
             "custom",
@@ -659,6 +875,7 @@ export default function App() {
           fps: quality === "hd" ? 24 : 20,
           filenamePrefix: exportPrefix,
           customBgImage,
+          beatEnvelope,
           onProgress: (pct) => {
             setExportState((prev) => ({ ...prev, progress: pct }));
           },
@@ -683,7 +900,7 @@ export default function App() {
         });
       }
     },
-    [segmentedLogo, config, customBgImage, exportState.active, exportPrefix]
+    [segmentedLogo, config, customBgImage, beatEnvelope, exportState.active, exportPrefix]
   );
 
   const runVideoExport = useCallback(
@@ -708,6 +925,7 @@ export default function App() {
           filenamePrefix: exportPrefix,
           customBgImage,
           customAudioBuffer,
+          beatEnvelope,
           onProgress: (pct) => {
             setExportState((prev) => ({ ...prev, progress: pct }));
           },
@@ -734,7 +952,15 @@ export default function App() {
         });
       }
     },
-    [segmentedLogo, config, customBgImage, customAudioBuffer, exportState.active, exportPrefix]
+    [
+      segmentedLogo,
+      config,
+      customBgImage,
+      customAudioBuffer,
+      beatEnvelope,
+      exportState.active,
+      exportPrefix,
+    ]
   );
 
   const runBrandPackZipExport = useCallback(async () => {
@@ -755,6 +981,7 @@ export default function App() {
       await exportBrandPackZip(segmentedLogo, config, {
         filenamePrefix: exportPrefix,
         customBgImage,
+        beatEnvelope,
         progress01: progressRef.current,
         onProgress: (pct, stepLabel) => {
           setExportState((prev) => ({ ...prev, progress: pct, stepLabel }));
@@ -779,7 +1006,64 @@ export default function App() {
         lastSaved: null,
       });
     }
-  }, [segmentedLogo, config, customBgImage, exportState.active, exportPrefix]);
+  }, [segmentedLogo, config, customBgImage, beatEnvelope, exportState.active, exportPrefix]);
+
+  const runClientDeliveryKitExport = useCallback(async () => {
+    if (!segmentedLogo || exportState.active) return;
+    setDesktopView("studio");
+    setActiveTab("export");
+    setMobileSection("export");
+    setExportState({
+      active: true,
+      kind: "zip",
+      progress: 0,
+      stepLabel: "Đang tạo Gói Bàn Giao Khách Hàng White-Label...",
+      error: null,
+      lastSaved: null,
+    });
+
+    try {
+      await exportClientDeliveryKitZip(segmentedLogo, config, {
+        brandName: activeBrand?.brandName || (isCustomLogo ? logoName : "ROAR COFFEE"),
+        tagline: activeBrand?.tagline || config.locationBadge,
+        agency,
+        customBgImage,
+        beatEnvelope,
+        onProgress: (pct, stepLabel) => {
+          setExportState((prev) => ({ ...prev, progress: pct, stepLabel }));
+        },
+      });
+      setExportState({
+        active: false,
+        kind: null,
+        progress: 100,
+        stepLabel: null,
+        error: null,
+        lastSaved:
+          "Đã tải Gói Bàn Giao Khách Hàng (.ZIP) gồm Logo động, Brand Sheet, Danh thiếp, Thẻ Tích Điểm & Trang HTML White-Label.",
+      });
+    } catch (err: unknown) {
+      setExportState({
+        active: false,
+        kind: null,
+        progress: 0,
+        stepLabel: null,
+        error:
+          err instanceof Error ? err.message : "Không thể tạo Gói Bàn Giao lúc này.",
+        lastSaved: null,
+      });
+    }
+  }, [
+    segmentedLogo,
+    config,
+    activeBrand,
+    isCustomLogo,
+    logoName,
+    agency,
+    customBgImage,
+    beatEnvelope,
+    exportState.active,
+  ]);
 
   const handleExportPng = useCallback(
     async (transparentOnly = false) => {
@@ -817,6 +1101,47 @@ export default function App() {
     [config, runGifExport, runVideoExport, handleExportPng]
   );
 
+  const handleExportProjectJson = useCallback(() => {
+    exportProjectSnapshotJson(config, savedPresets, exportPrefix);
+    setExportState((prev) => ({
+      ...prev,
+      error: null,
+      lastSaved: "Đã lưu tệp dự án (.roar.json) để sao lưu hoặc gửi đồng nghiệp.",
+    }));
+  }, [config, savedPresets, exportPrefix]);
+
+  const handleImportProjectJson = useCallback(async (file: File) => {
+    try {
+      const { config: nextCfg, customPresets } = await parseProjectSnapshotFile(file);
+      setConfig(nextCfg);
+      if (customPresets.length > 0) {
+        setSavedPresets((prev) => {
+          const existingIds = new Set(prev.map((p) => p.id));
+          const merged = [...prev];
+          customPresets.forEach((cp) => {
+            if (!existingIds.has(cp.id)) merged.push(cp);
+          });
+          return merged;
+        });
+      }
+      progressRef.current = 0;
+      setProgress(0);
+      setIsPlaying(true);
+      setExportState((prev) => ({
+        ...prev,
+        error: null,
+        lastSaved: `Đã khôi phục cấu hình dự án từ "${file.name}".`,
+      }));
+    } catch (err: unknown) {
+      setExportState((prev) => ({
+        ...prev,
+        lastSaved: null,
+        error:
+          err instanceof Error ? err.message : "Không thể mở tệp dự án JSON này.",
+      }));
+    }
+  }, []);
+
   const handleApplyLocationBadge = useCallback((label: string, mapsUri?: string) => {
     setConfig((prev) => ({
       ...prev,
@@ -833,21 +1158,50 @@ export default function App() {
     }
   }, []);
 
+  const handleCloseReviewPage = useCallback(() => {
+    setActiveReviewId(null);
+    try {
+      const u = new URL(window.location.href);
+      u.searchParams.delete("review");
+      window.history.replaceState({}, "", u.toString());
+    } catch {
+      // Ignore history errors
+    }
+  }, []);
+
+  if (activeReviewId) {
+    return (
+      <ClientReviewPage
+        reviewId={activeReviewId}
+        logo={segmentedLogo}
+        user={user}
+        authBusy={authBusy}
+        onSignInGoogle={() => void handleSignInGoogle()}
+        onBackToStudio={handleCloseReviewPage}
+      />
+    );
+  }
+
   return (
     <div className="min-h-dvh lg:h-dvh lg:overflow-hidden flex flex-col bg-[#F7F7F4] text-[#141714] pb-[calc(4.25rem+env(safe-area-inset-bottom))] lg:pb-0">
       {/* Compact 3-Zone Top Bar */}
       <header className="shrink-0 bg-[#F7F7F4] border-b border-[#E3E6E1]">
         <div className="max-w-[1440px] mx-auto px-3 sm:px-5 h-12 flex items-center justify-between gap-4 sm:gap-8">
-          {/* Zone 1: Single text element wordmark */}
+          {/* Zone 1: White-Label Studio Avatar + Wordmark */}
           <button
             type="button"
             onClick={() => {
               setDesktopView("studio");
               setMobileSection("presets");
             }}
-            className="font-display text-base font-bold tracking-tight text-[#0D4F09] whitespace-nowrap shrink-0 cursor-pointer"
+            className="inline-flex items-center gap-2 font-display text-base font-bold tracking-tight text-[#0D4F09] whitespace-nowrap shrink-0 cursor-pointer"
           >
-            ROAR Motion Studio
+            <img
+              src="/logo-avatar.png"
+              alt="ROAR Motion Studio"
+              className="w-6 h-6 rounded-md object-cover shadow-xs ring-1 ring-[#0D4F09]/15 shrink-0"
+            />
+            <span>{agency.studioName || "ROAR Motion Studio"}</span>
           </button>
 
           {/* Zone 2: 5 clean single-line navigation links */}
@@ -857,11 +1211,11 @@ export default function App() {
           >
             {(
               [
-                { id: "studio", label: "Xưởng hoạt ảnh" },
-                { id: "storyboard", label: "Storyboard" },
-                { id: "mockup", label: "Mockup" },
-                { id: "toolkit", label: "Sticker & Bìa" },
-                { id: "maps", label: "Địa điểm quán" },
+                { id: "studio", label: t.navStudio },
+                { id: "storyboard", label: t.navStoryboard },
+                { id: "mockup", label: t.navMockup },
+                { id: "toolkit", label: t.navToolkit },
+                { id: "maps", label: t.navMaps },
               ] as const
             ).map((navItem) => {
               const active = desktopView === navItem.id;
@@ -885,8 +1239,34 @@ export default function App() {
             })}
           </nav>
 
-          {/* Zone 3: 1 primary CTA */}
-          <div className="flex items-center shrink-0">
+          {/* Zone 3: Live Review + Compact Multi-Brand/Account Trigger + Primary Export CTA */}
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => setReviewModalOpen(true)}
+              className="inline-flex items-center gap-1.5 px-2 sm:px-2.5 min-h-[34px] text-xs font-medium text-[#2C332C] bg-white hover:bg-[#EFF2EE] border border-[#DCE1DA] rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              title="Tạo link duyệt mẫu online (Client Live Review) để khách hàng xem trước và phê duyệt"
+            >
+              <Link2 className="w-3.5 h-3.5 text-[#0D4F09]" />
+              <span className="hidden sm:inline">{t.reviewBtn}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setWorkspaceOpen(true)}
+              className="inline-flex items-center gap-1.5 px-2.5 min-h-[34px] text-xs font-medium text-[#2C332C] bg-white hover:bg-[#EFF2EE] border border-[#DCE1DA] rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              title="Quản lý Đa thương hiệu, Đăng nhập Google, White-Label, Song ngữ & Cài đặt App"
+            >
+              {user ? (
+                <Cloud className="w-3.5 h-3.5 text-[#0D4F09]" />
+              ) : (
+                <Briefcase className="w-3.5 h-3.5 text-[#0D4F09]" />
+              )}
+              <span className="max-w-[110px] truncate">
+                {activeBrand ? activeBrand.brandName : t.workspaceBtn}
+              </span>
+            </button>
+
             <button
               type="button"
               disabled={exportState.active || !segmentedLogo}
@@ -894,8 +1274,8 @@ export default function App() {
               className="px-3.5 min-h-[34px] text-xs font-semibold text-white bg-[#0D4F09] hover:bg-[#083805] disabled:opacity-60 rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
               {exportState.active && exportState.kind === "gif"
-                ? `Đang xuất ${exportState.progress}%`
-                : "Tải ảnh GIF"}
+                ? `${t.exporting} ${exportState.progress}%`
+                : t.exportGif}
             </button>
           </div>
         </div>
@@ -920,6 +1300,7 @@ export default function App() {
               logoLoading={logoLoading}
               logoError={logoError}
               customBgImage={customBgImage}
+              beatEnvelope={beatEnvelope}
               config={config}
               mockupMode={mockupMode}
               soundEnabled={soundEnabled}
@@ -938,6 +1319,7 @@ export default function App() {
               }}
               onSelectMockupMode={handleSelectMockupMode}
               onUploadLogo={handleUploadLogo}
+              onUpdateConfig={handleUpdateConfig}
               onOpenLightbox={() => setLightboxOpen(true)}
               onCloseLightbox={() => setLightboxOpen(false)}
             />
@@ -985,6 +1367,7 @@ export default function App() {
               bgPhotoLabel={bgPhotoLabel}
               customAudioName={customAudioName}
               customAudioError={customAudioError}
+              beatEnvelope={beatEnvelope}
               exportState={exportState}
               onUpdateConfig={handleUpdateConfig}
               onSelectBackdrop={handleSelectBackdrop}
@@ -1009,7 +1392,10 @@ export default function App() {
               onExportVideo={() => void runVideoExport()}
               onExportPng={() => void handleExportPng(false)}
               onExportZipPack={() => void runBrandPackZipExport()}
+              onExportDeliveryKit={() => void runClientDeliveryKitExport()}
               onQuickExport={handleQuickExport}
+              onExportProjectJson={handleExportProjectJson}
+              onImportProjectJson={(file) => void handleImportProjectJson(file)}
             />
           </div>
         </div>
@@ -1030,15 +1416,21 @@ export default function App() {
                 : "lg:hidden"
             }`}
           >
-            {/* Mobile Unified Suite Switcher (all 5 extended tools) */}
+            {/* Mobile Unified Suite Switcher (all 10 extended tools) */}
             <div className="lg:hidden flex items-center gap-1 p-1 bg-white border border-[#E3E6E1] rounded-xl overflow-x-auto no-scrollbar shrink-0">
               {(
                 [
+                  { id: "print-card", label: t.tkPrintCard },
+                  { id: "bio-link", label: t.tkBioLink },
+                  { id: "brand-sheet", label: t.tkBrandSheet },
                   { id: "storyboard", label: "Storyboard" },
                   { id: "mockup", label: "Mockup" },
-                  { id: "sticker", label: "Sticker 512" },
-                  { id: "banner", label: "Ảnh bìa" },
-                  { id: "embed", label: "Mã nhúng" },
+                  { id: "batch-watermark", label: t.tkWatermark },
+                  { id: "poster", label: t.tkPoster },
+                  { id: "sticker", label: t.tkSticker },
+                  { id: "banner", label: t.tkBanner },
+                  { id: "favicon", label: t.tkFavicon },
+                  { id: "embed", label: t.tkEmbed },
                 ] as const
               ).map((tool) => {
                 const active = mobileSuiteTool === tool.id;
@@ -1067,39 +1459,45 @@ export default function App() {
               })}
             </div>
 
-            {/* Desktop Sub-Switcher for "Sticker & Bìa" Toolkit */}
+            {/* Desktop Sub-Switcher for "Kho công cụ" Toolkit */}
             {desktopView === "toolkit" && (
               <div className="hidden lg:flex items-center justify-between gap-3 shrink-0">
-                <div className="inline-flex items-center gap-1 p-1 bg-white border border-[#E3E6E1] rounded-xl">
+                <div className="inline-flex items-center gap-1 p-1 bg-white border border-[#E3E6E1] rounded-xl overflow-x-auto no-scrollbar">
                   {(
                     [
-                      { id: "sticker", label: "Sticker 512×512 (Zalo & Telegram)" },
-                      { id: "banner", label: "Ảnh bìa Facebook / Banner YouTube" },
-                      { id: "embed", label: "Mã nhúng HTML/CSS & Chữ ký Email" },
+                      { id: "print-card", label: t.tkPrintCard },
+                      { id: "bio-link", label: t.tkBioLink },
+                      { id: "brand-sheet", label: t.tkBrandSheet },
+                      { id: "batch-watermark", label: t.tkWatermark },
+                      { id: "poster", label: t.tkPoster },
+                      { id: "favicon", label: t.tkFavicon },
+                      { id: "sticker", label: t.tkSticker },
+                      { id: "banner", label: t.tkBanner },
+                      { id: "embed", label: t.tkEmbed },
                     ] as const
-                  ).map((t) => {
-                    const active = toolkitTab === t.id;
+                  ).map((item) => {
+                    const active = toolkitTab === item.id;
                     return (
                       <button
-                        key={t.id}
+                        key={item.id}
                         type="button"
                         onClick={() => {
-                          setToolkitTab(t.id);
-                          setMobileSuiteTool(t.id);
+                          setToolkitTab(item.id);
+                          setMobileSuiteTool(item.id);
                         }}
-                        className={`px-3 min-h-[32px] text-xs font-medium rounded-lg whitespace-nowrap cursor-pointer transition-colors ${
+                        className={`px-3 min-h-[32px] text-xs font-medium rounded-lg whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
                           active
                             ? "bg-[#0D4F09] text-white"
                             : "text-[#4F574F] hover:text-[#141714]"
                         }`}
                       >
-                        {t.label}
+                        {item.label}
                       </button>
                     );
                   })}
                 </div>
-                <span className="text-xs text-[#5E665E]">
-                  Đồng bộ trực tiếp với logo và hiệu ứng hiện tại
+                <span className="hidden xl:inline text-xs text-[#5E665E] whitespace-nowrap shrink-0">
+                  {t.tkFreeNote}
                 </span>
               </div>
             )}
@@ -1131,7 +1529,122 @@ export default function App() {
                     : "hidden"
                 } ${desktopView === "mockup" ? "lg:flex" : "lg:hidden"}`}
               >
-                <MockupStudio logo={segmentedLogo} />
+                <MockupStudio
+                  logo={segmentedLogo}
+                  activeBrandName={activeBrand?.brandName}
+                />
+              </div>
+            )}
+
+            {((desktopView === "toolkit" && toolkitTab === "batch-watermark") ||
+              (mobileSection === "suite" && mobileSuiteTool === "batch-watermark")) && (
+              <div
+                className={`flex-1 lg:min-h-0 flex-col ${
+                  mobileSection === "suite" && mobileSuiteTool === "batch-watermark"
+                    ? "flex"
+                    : "hidden"
+                } ${
+                  desktopView === "toolkit" && toolkitTab === "batch-watermark"
+                    ? "lg:flex"
+                    : "lg:hidden"
+                }`}
+              >
+                <BatchWatermarkStudio logo={segmentedLogo} />
+              </div>
+            )}
+
+            {((desktopView === "toolkit" && toolkitTab === "poster") ||
+              (mobileSection === "suite" && mobileSuiteTool === "poster")) && (
+              <div
+                className={`flex-1 lg:min-h-0 flex-col ${
+                  mobileSection === "suite" && mobileSuiteTool === "poster"
+                    ? "flex"
+                    : "hidden"
+                } ${
+                  desktopView === "toolkit" && toolkitTab === "poster" ? "lg:flex" : "lg:hidden"
+                }`}
+              >
+                <PosterStandeeStudio logo={segmentedLogo} config={config} />
+              </div>
+            )}
+
+            {((desktopView === "toolkit" && toolkitTab === "print-card") ||
+              (mobileSection === "suite" && mobileSuiteTool === "print-card")) && (
+              <div
+                className={`flex-1 lg:min-h-0 flex-col ${
+                  mobileSection === "suite" && mobileSuiteTool === "print-card"
+                    ? "flex"
+                    : "hidden"
+                } ${
+                  desktopView === "toolkit" && toolkitTab === "print-card" ? "lg:flex" : "lg:hidden"
+                }`}
+              >
+                <PrintCardStudio
+                  logo={segmentedLogo}
+                  config={config}
+                  activeBrandName={activeBrand?.brandName}
+                />
+              </div>
+            )}
+
+            {((desktopView === "toolkit" && toolkitTab === "bio-link") ||
+              (mobileSection === "suite" && mobileSuiteTool === "bio-link")) && (
+              <div
+                className={`flex-1 lg:min-h-0 flex-col ${
+                  mobileSection === "suite" && mobileSuiteTool === "bio-link"
+                    ? "flex"
+                    : "hidden"
+                } ${
+                  desktopView === "toolkit" && toolkitTab === "bio-link" ? "lg:flex" : "lg:hidden"
+                }`}
+              >
+                <BioLinkStudio
+                  logo={segmentedLogo}
+                  config={config}
+                  activeBrandName={activeBrand?.brandName}
+                  activeTagline={activeBrand?.tagline}
+                />
+              </div>
+            )}
+
+            {((desktopView === "toolkit" && toolkitTab === "brand-sheet") ||
+              (mobileSection === "suite" && mobileSuiteTool === "brand-sheet")) && (
+              <div
+                className={`flex-1 lg:min-h-0 flex-col ${
+                  mobileSection === "suite" && mobileSuiteTool === "brand-sheet"
+                    ? "flex"
+                    : "hidden"
+                } ${
+                  desktopView === "toolkit" && toolkitTab === "brand-sheet"
+                    ? "lg:flex"
+                    : "lg:hidden"
+                }`}
+              >
+                <BrandSheetStudio
+                  logo={segmentedLogo}
+                  config={config}
+                  activeBrandName={activeBrand?.brandName}
+                />
+              </div>
+            )}
+
+            {((desktopView === "toolkit" && toolkitTab === "favicon") ||
+              (mobileSection === "suite" && mobileSuiteTool === "favicon")) && (
+              <div
+                className={`flex-1 lg:min-h-0 flex-col ${
+                  mobileSection === "suite" && mobileSuiteTool === "favicon"
+                    ? "flex"
+                    : "hidden"
+                } ${
+                  desktopView === "toolkit" && toolkitTab === "favicon" ? "lg:flex" : "lg:hidden"
+                }`}
+              >
+                <FaviconPackStudio
+                  logo={segmentedLogo}
+                  activeBrandName={activeBrand?.brandName}
+                  activeTagline={activeBrand?.tagline}
+                  activeBgImage={customBgImage}
+                />
               </div>
             )}
 
@@ -1204,6 +1717,56 @@ export default function App() {
         onClose={() => setBrushModalOpen(false)}
       />
 
+      {/* Multi-Brand Cloud Workspace, White-Label Agency, Bilingual VI/EN & PWA Modal */}
+      <WorkspaceModal
+        open={workspaceOpen}
+        onClose={() => setWorkspaceOpen(false)}
+        user={user}
+        authBusy={authBusy}
+        authError={authError}
+        onSignInGoogle={() => void handleSignInGoogle()}
+        onSignOut={() => void handleSignOut()}
+        brands={brands}
+        activeBrandId={activeBrandId}
+        onSaveCurrentAsBrand={handleSaveCurrentAsBrand}
+        onSelectBrand={handleSelectBrand}
+        onDeleteBrand={handleDeleteBrand}
+        agency={agency}
+        onSaveAgency={handleSaveAgency}
+        onExportDeliveryKit={() => void runClientDeliveryKitExport()}
+        lang={lang}
+        onChangeLang={handleChangeLang}
+        currentLocation={config.locationBadge}
+        currentHotline={config.ctaText}
+        currentQrUrl={config.qrUrl}
+      />
+
+      {/* Client Live Review Links Modal */}
+      <ClientReviewModal
+        open={reviewModalOpen}
+        onClose={() => setReviewModalOpen(false)}
+        user={user}
+        authBusy={authBusy}
+        onSignInGoogle={() => void handleSignInGoogle()}
+        brandName={activeBrand?.brandName || "ROAR COFFEE"}
+        studioName={agency.studioName || "ROAR Motion Studio"}
+        config={config}
+        onOpenPreviewReviewId={(id) => {
+          try {
+            const u = new URL(window.location.href);
+            u.searchParams.set("review", id);
+            window.history.replaceState({}, "", u.toString());
+          } catch {
+            // Ignore history errors
+          }
+          setReviewModalOpen(false);
+          setActiveReviewId(id);
+        }}
+      />
+
+      {/* PWA Offline Status Banner */}
+      <OfflineIndicator />
+
       {/* Mobile Fixed Thumb-Zone Bottom Navigation Bar (56px height) */}
       <nav
         aria-label="Điều hướng di động"
@@ -1212,11 +1775,11 @@ export default function App() {
         <div className="grid grid-cols-5 h-14 max-w-lg mx-auto">
           {(
             [
-              { id: "presets", label: "Kịch bản", Icon: Sparkles },
-              { id: "customize", label: "Hiệu ứng", Icon: SlidersHorizontal },
-              { id: "export", label: "Xuất tệp", Icon: Download },
-              { id: "suite", label: "Mở rộng", Icon: Layers },
-              { id: "maps", label: "Địa điểm", Icon: MapPin },
+              { id: "presets", label: t.mobilePresets, Icon: Sparkles },
+              { id: "customize", label: t.mobileCustomize, Icon: SlidersHorizontal },
+              { id: "export", label: t.mobileExport, Icon: Download },
+              { id: "suite", label: t.mobileSuite, Icon: Layers },
+              { id: "maps", label: t.mobileMaps, Icon: MapPin },
             ] as const
           ).map(({ id, label, Icon }) => {
             const active = mobileSection === id;

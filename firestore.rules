@@ -1,0 +1,263 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Default deny catch-all (Global Safety Net)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Master Gate: require authenticated user with verified email
+    function isAuthenticated() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string
+        && id.size() >= 1
+        && id.size() <= 64
+        && id.matches('^[a-zA-Z0-9_-]+$');
+    }
+
+    function isValidReviewId(id) {
+      return id is string
+        && id.size() >= 8
+        && id.size() <= 64
+        && id.matches('^[a-zA-Z0-9_-]+$');
+    }
+
+    function isStringInRange(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isValidBrandData(data, userId, brandId) {
+      return data.keys().hasOnly([
+          'id',
+          'ownerId',
+          'brandName',
+          'tagline',
+          'address',
+          'hotline',
+          'qrUrl',
+          'presetId',
+          'configJson',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasAll([
+          'id',
+          'ownerId',
+          'brandName',
+          'tagline',
+          'address',
+          'hotline',
+          'qrUrl',
+          'presetId',
+          'configJson',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.id == brandId
+        && data.ownerId == userId
+        && isStringInRange(data.brandName, 1, 100)
+        && isStringInRange(data.tagline, 0, 160)
+        && isStringInRange(data.address, 0, 180)
+        && isStringInRange(data.hotline, 0, 80)
+        && isStringInRange(data.qrUrl, 0, 400)
+        && isStringInRange(data.presetId, 1, 48)
+        && isStringInRange(data.configJson, 2, 6000)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAgencyData(data, userId) {
+      return data.keys().hasOnly([
+          'ownerId',
+          'studioName',
+          'agencyHotline',
+          'agencyWebsite',
+          'agencyEmail',
+          'defaultProofText',
+          'updatedAt'
+        ])
+        && data.keys().hasAll([
+          'ownerId',
+          'studioName',
+          'agencyHotline',
+          'agencyWebsite',
+          'agencyEmail',
+          'defaultProofText',
+          'updatedAt'
+        ])
+        && data.ownerId == userId
+        && isStringInRange(data.studioName, 1, 80)
+        && isStringInRange(data.agencyHotline, 0, 80)
+        && isStringInRange(data.agencyWebsite, 0, 200)
+        && isStringInRange(data.agencyEmail, 0, 120)
+        && isStringInRange(data.defaultProofText, 0, 100)
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidReviewData(data, reviewId) {
+      return data.keys().hasOnly([
+          'id',
+          'ownerId',
+          'brandName',
+          'studioName',
+          'note',
+          'configJson',
+          'status',
+          'clientName',
+          'clientFeedback',
+          'feedbackTimestampSec',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasAll([
+          'id',
+          'ownerId',
+          'brandName',
+          'studioName',
+          'note',
+          'configJson',
+          'status',
+          'clientName',
+          'clientFeedback',
+          'feedbackTimestampSec',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.id == reviewId
+        && isStringInRange(data.ownerId, 1, 128)
+        && isStringInRange(data.brandName, 1, 100)
+        && isStringInRange(data.studioName, 1, 80)
+        && isStringInRange(data.note, 0, 300)
+        && isStringInRange(data.configJson, 2, 6000)
+        && data.status in ['pending', 'approved', 'changes_requested']
+        && isStringInRange(data.clientName, 0, 80)
+        && isStringInRange(data.clientFeedback, 0, 600)
+        && data.feedbackTimestampSec is number
+        && data.feedbackTimestampSec >= 0
+        && data.feedbackTimestampSec <= 30
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    match /users/{userId}/brands/{brandId} {
+      allow get: if isOwner(userId) && isValidId(brandId);
+      allow list: if isOwner(userId);
+
+      allow create: if isOwner(userId)
+        && isValidId(brandId)
+        && isValidBrandData(request.resource.data, userId, brandId)
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.updatedAt == request.time;
+
+      allow update: if isOwner(userId)
+        && isValidId(brandId)
+        && isValidBrandData(request.resource.data, userId, brandId)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'brandName',
+          'tagline',
+          'address',
+          'hotline',
+          'qrUrl',
+          'presetId',
+          'configJson',
+          'updatedAt'
+        ])
+        && request.resource.data.id == resource.data.id
+        && request.resource.data.ownerId == resource.data.ownerId
+        && request.resource.data.createdAt == resource.data.createdAt
+        && request.resource.data.updatedAt == request.time;
+
+      allow delete: if isOwner(userId) && isValidId(brandId);
+    }
+
+    match /users/{userId}/settings/{settingId} {
+      allow get: if isOwner(userId) && settingId == 'agency';
+      allow list: if isOwner(userId) && settingId == 'agency';
+
+      allow create: if isOwner(userId)
+        && settingId == 'agency'
+        && isValidAgencyData(request.resource.data, userId)
+        && request.resource.data.updatedAt == request.time;
+
+      allow update: if isOwner(userId)
+        && settingId == 'agency'
+        && isValidAgencyData(request.resource.data, userId)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'studioName',
+          'agencyHotline',
+          'agencyWebsite',
+          'agencyEmail',
+          'defaultProofText',
+          'updatedAt'
+        ])
+        && request.resource.data.ownerId == resource.data.ownerId
+        && request.resource.data.updatedAt == request.time;
+
+      allow delete: if isOwner(userId) && settingId == 'agency';
+    }
+
+    // Shareable Client Live Review sessions (contains zero PII)
+    match /reviews/{reviewId} {
+      // Single-doc get requires valid unguessable reviewId and verified auth; list strictly scoped to owner
+      allow get: if isAuthenticated() && isValidReviewId(reviewId);
+      allow list: if isAuthenticated() && resource.data.ownerId == request.auth.uid;
+
+      allow create: if isAuthenticated()
+        && isValidReviewId(reviewId)
+        && isValidReviewData(request.resource.data, reviewId)
+        && request.resource.data.ownerId == request.auth.uid
+        && request.resource.data.status == 'pending'
+        && request.resource.data.clientName == ''
+        && request.resource.data.clientFeedback == ''
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.updatedAt == request.time;
+
+      allow update: if isAuthenticated()
+        && isValidReviewId(reviewId)
+        && isValidReviewData(request.resource.data, reviewId)
+        && request.resource.data.id == resource.data.id
+        && request.resource.data.ownerId == resource.data.ownerId
+        && request.resource.data.createdAt == resource.data.createdAt
+        && request.resource.data.updatedAt == request.time
+        && (
+          // Action 1: Owner updates design snapshot or reopens review
+          (
+            resource.data.ownerId == request.auth.uid
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+              'brandName',
+              'studioName',
+              'note',
+              'configJson',
+              'status',
+              'updatedAt'
+            ])
+          )
+          ||
+          // Action 2: Reviewer submits approval or revision feedback while status is pending (terminal lock once approved)
+          (
+            resource.data.status == 'pending'
+            && request.resource.data.status in ['approved', 'changes_requested']
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+              'status',
+              'clientName',
+              'clientFeedback',
+              'feedbackTimestampSec',
+              'updatedAt'
+            ])
+          )
+        );
+
+      allow delete: if isAuthenticated()
+        && isValidReviewId(reviewId)
+        && resource.data.ownerId == request.auth.uid;
+    }
+  }
+}

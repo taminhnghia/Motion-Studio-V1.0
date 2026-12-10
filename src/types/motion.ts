@@ -110,6 +110,18 @@ export interface MotionConfig {
   ctaText: string;
   qrUrl: string;
   qrLabel: string;
+  /** Audio Beat Sync (Web Audio API) */
+  enableBeatSync: boolean;
+  beatSensitivity: number; // 0.25 to 1.5
+  /** Client Proof Watermark mode before payment */
+  proofMode: boolean;
+  proofText: string;
+  /** Interactive Canvas Composer free-drag layout offsets */
+  logoOffsetX?: number; // -0.42 to 0.42 fraction of stage width
+  logoOffsetY?: number; // -0.42 to 0.42 fraction of stage height
+  logoRotateDeg?: number; // -45 to 45 deg
+  headlineOffsetX?: number; // -0.4 to 0.4 fraction of stage width
+  headlineOffsetY?: number; // -0.4 to 0.4 fraction of stage height
 }
 
 export interface SavedBrandPreset {

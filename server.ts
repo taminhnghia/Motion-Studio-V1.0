@@ -1,4 +1,5 @@
 import "dotenv/config";
+import http from "http";
 import express from "express";
 import path from "path";
 import { fileURLToPath } from "url";
@@ -161,10 +162,16 @@ Trả lời bằng tiếng Việt ngắn gọn, rõ ràng (dạng gạch đầu 
     }
   });
 
+  const httpServer = http.createServer(app);
+
   if (!isProd) {
     const { createServer: createViteServer } = await import("vite");
     const vite = await createViteServer({
-      server: { middlewareMode: true },
+      server: {
+        middlewareMode: true,
+        hmr: process.env.DISABLE_HMR !== "true",
+        ws: { server: httpServer },
+      },
       appType: "spa",
     });
     app.use(vite.middlewares);
@@ -176,7 +183,7 @@ Trả lời bằng tiếng Việt ngắn gọn, rõ ràng (dạng gạch đầu 
     });
   }
 
-  app.listen(PORT, "0.0.0.0", () => {
+  httpServer.listen(PORT, "0.0.0.0", () => {
     console.log(`ROAR Motion Studio server running at http://0.0.0.0:${PORT}`);
   });
 }
