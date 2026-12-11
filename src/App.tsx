@@ -82,6 +82,14 @@ import { BrandSheetStudio } from "./components/BrandSheetStudio";
 import { FaviconPackStudio } from "./components/FaviconPackStudio";
 import { PrintCardStudio } from "./components/PrintCardStudio";
 import { BioLinkStudio } from "./components/BioLinkStudio";
+import { LogoImageLabStudio } from "./components/LogoImageLabStudio";
+import { ProductPhotoStudio } from "./components/ProductPhotoStudio";
+import { CarouselStudio } from "./components/CarouselStudio";
+import { PhotoGradingCropStudio } from "./components/PhotoGradingCropStudio";
+import { VietQrHubStudio } from "./components/VietQrHubStudio";
+import { VoucherFactoryStudio } from "./components/VoucherFactoryStudio";
+import { IdentityCampaignStudio } from "./components/IdentityCampaignStudio";
+import { PdfExifPosterStudio } from "./components/PdfExifPosterStudio";
 import { ClientReviewModal } from "./components/ClientReviewModal";
 import { ClientReviewPage } from "./components/ClientReviewPage";
 import { WorkspaceModal } from "./components/WorkspaceModal";
@@ -93,6 +101,14 @@ const DEFAULT_LOGO_NAME = "ROAR COFFEE (Logo mẫu)";
 type MobileSection = "presets" | "customize" | "export" | "suite" | "maps";
 type DesktopView = "studio" | "storyboard" | "mockup" | "toolkit" | "maps";
 type ToolkitTab =
+  | "vietqr"
+  | "voucher"
+  | "identity-campaign"
+  | "pdf-poster"
+  | "product-photo"
+  | "logo-lab"
+  | "carousel"
+  | "photo-grading"
   | "print-card"
   | "bio-link"
   | "brand-sheet"
@@ -136,8 +152,8 @@ export default function App() {
   const [activeTab, setActiveTab] = useState<InspectorTab>("motion");
   const [mobileSection, setMobileSection] = useState<MobileSection>("presets");
   const [desktopView, setDesktopView] = useState<DesktopView>("studio");
-  const [toolkitTab, setToolkitTab] = useState<ToolkitTab>("print-card");
-  const [mobileSuiteTool, setMobileSuiteTool] = useState<MobileSuiteTool>("print-card");
+  const [toolkitTab, setToolkitTab] = useState<ToolkitTab>("vietqr");
+  const [mobileSuiteTool, setMobileSuiteTool] = useState<MobileSuiteTool>("vietqr");
   const [isPlaying, setIsPlaying] = useState(true);
   const [loop, setLoop] = useState(true);
   const [progress, setProgress] = useState(0);
@@ -1420,6 +1436,14 @@ export default function App() {
             <div className="lg:hidden flex items-center gap-1 p-1 bg-white border border-[#E3E6E1] rounded-xl overflow-x-auto no-scrollbar shrink-0">
               {(
                 [
+                  { id: "vietqr", label: t.tkVietQr },
+                  { id: "voucher", label: t.tkVoucher },
+                  { id: "identity-campaign", label: t.tkIdentity },
+                  { id: "pdf-poster", label: t.tkPdfPoster },
+                  { id: "product-photo", label: t.tkProductPhoto },
+                  { id: "logo-lab", label: t.tkLogoLab },
+                  { id: "carousel", label: t.tkCarousel },
+                  { id: "photo-grading", label: t.tkPhotoGrading },
                   { id: "print-card", label: t.tkPrintCard },
                   { id: "bio-link", label: t.tkBioLink },
                   { id: "brand-sheet", label: t.tkBrandSheet },
@@ -1465,6 +1489,14 @@ export default function App() {
                 <div className="inline-flex items-center gap-1 p-1 bg-white border border-[#E3E6E1] rounded-xl overflow-x-auto no-scrollbar">
                   {(
                     [
+                      { id: "vietqr", label: t.tkVietQr },
+                      { id: "voucher", label: t.tkVoucher },
+                      { id: "identity-campaign", label: t.tkIdentity },
+                      { id: "pdf-poster", label: t.tkPdfPoster },
+                      { id: "product-photo", label: t.tkProductPhoto },
+                      { id: "logo-lab", label: t.tkLogoLab },
+                      { id: "carousel", label: t.tkCarousel },
+                      { id: "photo-grading", label: t.tkPhotoGrading },
                       { id: "print-card", label: t.tkPrintCard },
                       { id: "bio-link", label: t.tkBioLink },
                       { id: "brand-sheet", label: t.tkBrandSheet },
@@ -1533,6 +1565,163 @@ export default function App() {
                   logo={segmentedLogo}
                   activeBrandName={activeBrand?.brandName}
                 />
+              </div>
+            )}
+
+            {((desktopView === "toolkit" && toolkitTab === "vietqr") ||
+              (mobileSection === "suite" && mobileSuiteTool === "vietqr")) && (
+              <div
+                className={`flex-1 lg:min-h-0 flex-col ${
+                  mobileSection === "suite" && mobileSuiteTool === "vietqr"
+                    ? "flex"
+                    : "hidden"
+                } ${
+                  desktopView === "toolkit" && toolkitTab === "vietqr"
+                    ? "lg:flex"
+                    : "lg:hidden"
+                }`}
+              >
+                <VietQrHubStudio
+                  logo={segmentedLogo}
+                  config={config}
+                  activeBrandName={activeBrand?.brandName}
+                />
+              </div>
+            )}
+
+            {((desktopView === "toolkit" && toolkitTab === "voucher") ||
+              (mobileSection === "suite" && mobileSuiteTool === "voucher")) && (
+              <div
+                className={`flex-1 lg:min-h-0 flex-col ${
+                  mobileSection === "suite" && mobileSuiteTool === "voucher"
+                    ? "flex"
+                    : "hidden"
+                } ${
+                  desktopView === "toolkit" && toolkitTab === "voucher"
+                    ? "lg:flex"
+                    : "lg:hidden"
+                }`}
+              >
+                <VoucherFactoryStudio
+                  logo={segmentedLogo}
+                  config={config}
+                  activeBrandName={activeBrand?.brandName}
+                />
+              </div>
+            )}
+
+            {((desktopView === "toolkit" && toolkitTab === "identity-campaign") ||
+              (mobileSection === "suite" && mobileSuiteTool === "identity-campaign")) && (
+              <div
+                className={`flex-1 lg:min-h-0 flex-col ${
+                  mobileSection === "suite" && mobileSuiteTool === "identity-campaign"
+                    ? "flex"
+                    : "hidden"
+                } ${
+                  desktopView === "toolkit" && toolkitTab === "identity-campaign"
+                    ? "lg:flex"
+                    : "lg:hidden"
+                }`}
+              >
+                <IdentityCampaignStudio
+                  logo={segmentedLogo}
+                  config={config}
+                  activeBrandName={activeBrand?.brandName}
+                />
+              </div>
+            )}
+
+            {((desktopView === "toolkit" && toolkitTab === "pdf-poster") ||
+              (mobileSection === "suite" && mobileSuiteTool === "pdf-poster")) && (
+              <div
+                className={`flex-1 lg:min-h-0 flex-col ${
+                  mobileSection === "suite" && mobileSuiteTool === "pdf-poster"
+                    ? "flex"
+                    : "hidden"
+                } ${
+                  desktopView === "toolkit" && toolkitTab === "pdf-poster"
+                    ? "lg:flex"
+                    : "lg:hidden"
+                }`}
+              >
+                <PdfExifPosterStudio
+                  logo={segmentedLogo}
+                  activeBrandName={activeBrand?.brandName}
+                />
+              </div>
+            )}
+
+            {((desktopView === "toolkit" && toolkitTab === "product-photo") ||
+              (mobileSection === "suite" && mobileSuiteTool === "product-photo")) && (
+              <div
+                className={`flex-1 lg:min-h-0 flex-col ${
+                  mobileSection === "suite" && mobileSuiteTool === "product-photo"
+                    ? "flex"
+                    : "hidden"
+                } ${
+                  desktopView === "toolkit" && toolkitTab === "product-photo"
+                    ? "lg:flex"
+                    : "lg:hidden"
+                }`}
+              >
+                <ProductPhotoStudio logo={segmentedLogo} />
+              </div>
+            )}
+
+            {((desktopView === "toolkit" && toolkitTab === "logo-lab") ||
+              (mobileSection === "suite" && mobileSuiteTool === "logo-lab")) && (
+              <div
+                className={`flex-1 lg:min-h-0 flex-col ${
+                  mobileSection === "suite" && mobileSuiteTool === "logo-lab"
+                    ? "flex"
+                    : "hidden"
+                } ${
+                  desktopView === "toolkit" && toolkitTab === "logo-lab"
+                    ? "lg:flex"
+                    : "lg:hidden"
+                }`}
+              >
+                <LogoImageLabStudio
+                  logo={segmentedLogo}
+                  activeBrandName={activeBrand?.brandName}
+                />
+              </div>
+            )}
+
+            {((desktopView === "toolkit" && toolkitTab === "carousel") ||
+              (mobileSection === "suite" && mobileSuiteTool === "carousel")) && (
+              <div
+                className={`flex-1 lg:min-h-0 flex-col ${
+                  mobileSection === "suite" && mobileSuiteTool === "carousel"
+                    ? "flex"
+                    : "hidden"
+                } ${
+                  desktopView === "toolkit" && toolkitTab === "carousel"
+                    ? "lg:flex"
+                    : "lg:hidden"
+                }`}
+              >
+                <CarouselStudio
+                  logo={segmentedLogo}
+                  activeBrandName={activeBrand?.brandName}
+                />
+              </div>
+            )}
+
+            {((desktopView === "toolkit" && toolkitTab === "photo-grading") ||
+              (mobileSection === "suite" && mobileSuiteTool === "photo-grading")) && (
+              <div
+                className={`flex-1 lg:min-h-0 flex-col ${
+                  mobileSection === "suite" && mobileSuiteTool === "photo-grading"
+                    ? "flex"
+                    : "hidden"
+                } ${
+                  desktopView === "toolkit" && toolkitTab === "photo-grading"
+                    ? "lg:flex"
+                    : "lg:hidden"
+                }`}
+              >
+                <PhotoGradingCropStudio logo={segmentedLogo} />
               </div>
             )}
 
