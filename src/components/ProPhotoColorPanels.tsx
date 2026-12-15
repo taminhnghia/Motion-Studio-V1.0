@@ -66,7 +66,7 @@ export function ProSliderRow({
         onChange={(e) => onChange(Number(e.target.value))}
         onPointerUp={() => onCommit?.()}
         onKeyUp={() => onCommit?.()}
-        className="w-full h-1.5 accent-[#0D4F09] cursor-pointer"
+        className="w-full studio-slider"
       />
     </div>
   );

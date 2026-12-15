@@ -536,9 +536,9 @@ export function ProPhotoLabStudio({ logo, activeBrandName }: ProPhotoLabStudioPr
       )}
 
       {/* MAIN 3-COLUMN PRO PHOTO WORKSPACE */}
-      <div className="flex-1 lg:min-h-0 grid grid-cols-1 lg:grid-cols-[260px_minmax(0,1fr)_336px] gap-3">
+      <div className="flex-1 lg:min-h-0 grid grid-cols-1 lg:grid-cols-[252px_minmax(0,1fr)_328px] gap-2.5">
         {/* LEFT RAIL: Interactive Tools, Context Options, History & Batch Recipes */}
-        <div className="bg-white border border-[#E3E6E1] rounded-2xl p-3.5 flex flex-col gap-3.5 lg:min-h-0 overflow-y-auto">
+        <div className="bg-white border border-[#E3E6E1] rounded-2xl p-3 flex flex-col gap-3 lg:min-h-0 overflow-y-auto studio-scroll">
           {/* Interactive Canvas Tool Switcher */}
           <div className="space-y-1.5">
             <div className="text-[11px] font-bold uppercase tracking-wider text-[#5E665E]">
@@ -1122,7 +1122,7 @@ export function ProPhotoLabStudio({ logo, activeBrandName }: ProPhotoLabStudioPr
           </div>
 
           {/* Tab Body */}
-          <div className="flex-1 overflow-y-auto pr-1 space-y-4">
+          <div className="flex-1 overflow-y-auto studio-scroll pr-1 space-y-4">
             {inspectorTab === "tone" && (
               <>
                 <ToneCurveEditor

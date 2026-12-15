@@ -277,7 +277,7 @@ export function ReelSlideshowStudio({ logo, activeBrandName }: ReelSlideshowStud
             </button>
           </div>
 
-          <div className="flex-1 overflow-y-auto space-y-2 pr-0.5">
+          <div className="flex-1 overflow-y-auto studio-scroll space-y-2 pr-0.5">
             {slides.map((sl, idx) => {
               const active = selectedSlide?.id === sl.id;
               return (
@@ -368,7 +368,7 @@ export function ReelSlideshowStudio({ logo, activeBrandName }: ReelSlideshowStud
                 setIsPlaying(false);
                 setTimeSec(Number(e.target.value));
               }}
-              className="flex-1 accent-[#0D4F09] cursor-pointer"
+              className="flex-1 studio-slider"
             />
             <span className="text-xs font-semibold text-[#141714] tabular-nums shrink-0">
               {timeSec.toFixed(1)}s / {totalDur.toFixed(1)}s
@@ -377,7 +377,7 @@ export function ReelSlideshowStudio({ logo, activeBrandName }: ReelSlideshowStud
         </div>
 
         {/* Right: Caption Editor & Video Settings */}
-        <div className="bg-white border border-[#E3E6E1] rounded-2xl p-4 flex flex-col gap-4 lg:min-h-0 overflow-y-auto">
+        <div className="bg-white border border-[#E3E6E1] rounded-2xl p-3.5 flex flex-col gap-3.5 lg:min-h-0 overflow-y-auto studio-scroll">
           {/* Edit Selected Slide Text */}
           {selectedSlide && (
             <div className="space-y-2.5">
@@ -447,7 +447,7 @@ export function ReelSlideshowStudio({ logo, activeBrandName }: ReelSlideshowStud
                 onChange={(e) =>
                   setCfg((p) => ({ ...p, slideDurationSec: Number(e.target.value) }))
                 }
-                className="w-full accent-[#0D4F09]"
+                className="w-full studio-slider"
               />
             </div>
 

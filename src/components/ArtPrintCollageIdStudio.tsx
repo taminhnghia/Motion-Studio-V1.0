@@ -422,7 +422,7 @@ export function ArtPrintCollageIdStudio({
             </div>
           </div>
 
-          <div className="bg-white border border-[#E3E6E1] rounded-2xl p-4 flex flex-col gap-4 lg:min-h-0 overflow-y-auto">
+          <div className="bg-white border border-[#E3E6E1] rounded-2xl p-4 flex flex-col gap-4 lg:min-h-0 overflow-y-auto studio-scroll">
             <div className="space-y-2">
               <div className="text-xs font-bold text-[#141714]">Phong cách xử lý & In nghệ thuật</div>
               <div className="grid grid-cols-1 gap-1.5">
@@ -466,7 +466,7 @@ export function ArtPrintCollageIdStudio({
                   max={100}
                   value={artCfg.awbStrength}
                   onChange={(e) => setArtCfg((p) => ({ ...p, awbStrength: Number(e.target.value) }))}
-                  className="w-full accent-[#0D4F09]"
+                  className="w-full studio-slider"
                 />
               </div>
 
@@ -483,7 +483,7 @@ export function ArtPrintCollageIdStudio({
                   max={50}
                   value={artCfg.contrastBoost}
                   onChange={(e) => setArtCfg((p) => ({ ...p, contrastBoost: Number(e.target.value) }))}
-                  className="w-full accent-[#0D4F09]"
+                  className="w-full studio-slider"
                 />
               </div>
 
@@ -499,7 +499,7 @@ export function ArtPrintCollageIdStudio({
                     max={14}
                     value={artCfg.dotSize}
                     onChange={(e) => setArtCfg((p) => ({ ...p, dotSize: Number(e.target.value) }))}
-                    className="w-full accent-[#0D4F09]"
+                    className="w-full studio-slider"
                   />
                 </div>
               )}
@@ -516,7 +516,7 @@ export function ArtPrintCollageIdStudio({
                     max={14}
                     value={artCfg.risoOffset}
                     onChange={(e) => setArtCfg((p) => ({ ...p, risoOffset: Number(e.target.value) }))}
-                    className="w-full accent-[#0D4F09]"
+                    className="w-full studio-slider"
                   />
                 </div>
               )}
@@ -628,10 +628,10 @@ export function ArtPrintCollageIdStudio({
             </div>
           </div>
 
-          <div className="bg-white border border-[#E3E6E1] rounded-2xl p-4 flex flex-col gap-3.5 lg:min-h-0 overflow-y-auto">
+          <div className="bg-white border border-[#E3E6E1] rounded-2xl p-4 flex flex-col gap-3.5 lg:min-h-0 overflow-y-auto studio-scroll">
             <div className="space-y-1.5">
               <div className="text-xs font-bold text-[#141714]">Chọn bố cục Tạp chí / Trước–Sau</div>
-              <div className="grid grid-cols-1 gap-1 max-h-[200px] overflow-y-auto pr-0.5">
+              <div className="grid grid-cols-1 gap-1 max-h-[200px] overflow-y-auto studio-scroll pr-0.5">
                 {COLLAGE_LAYOUTS.map((l) => (
                   <button
                     key={l.id}
@@ -695,7 +695,7 @@ export function ArtPrintCollageIdStudio({
                   max={44}
                   value={collageCfg.gapPx}
                   onChange={(e) => setCollageCfg((p) => ({ ...p, gapPx: Number(e.target.value) }))}
-                  className="w-full accent-[#0D4F09]"
+                  className="w-full studio-slider"
                 />
               </div>
               <div className="space-y-1">
@@ -709,7 +709,7 @@ export function ArtPrintCollageIdStudio({
                   max={36}
                   value={collageCfg.radiusPx}
                   onChange={(e) => setCollageCfg((p) => ({ ...p, radiusPx: Number(e.target.value) }))}
-                  className="w-full accent-[#0D4F09]"
+                  className="w-full studio-slider"
                 />
               </div>
             </div>
@@ -832,7 +832,7 @@ export function ArtPrintCollageIdStudio({
                 </div>
               </div>
 
-              <div className="bg-white border border-[#E3E6E1] rounded-2xl p-4 flex flex-col gap-3.5 lg:min-h-0 overflow-y-auto">
+              <div className="bg-white border border-[#E3E6E1] rounded-2xl p-4 flex flex-col gap-3.5 lg:min-h-0 overflow-y-auto studio-scroll">
                 <div className="space-y-1.5">
                   <div className="text-xs font-bold text-[#141714]">1. Kích thước chuẩn quốc tế</div>
                   <div className="space-y-1">
@@ -897,7 +897,7 @@ export function ArtPrintCollageIdStudio({
                         onChange={(e) =>
                           setIdCfg((p) => ({ ...p, bgTolerance: Number(e.target.value) }))
                         }
-                        className="w-full accent-[#0D4F09]"
+                        className="w-full studio-slider"
                       />
                     </div>
                   )}
@@ -915,7 +915,7 @@ export function ArtPrintCollageIdStudio({
                       onChange={(e) =>
                         setIdCfg((p) => ({ ...p, zoom: Number(e.target.value) / 100 }))
                       }
-                      className="w-full accent-[#0D4F09]"
+                      className="w-full studio-slider"
                     />
                   </div>
 
@@ -930,7 +930,7 @@ export function ArtPrintCollageIdStudio({
                         onChange={(e) =>
                           setIdCfg((p) => ({ ...p, offsetX: Number(e.target.value) }))
                         }
-                        className="w-full accent-[#0D4F09]"
+                        className="w-full studio-slider"
                       />
                     </div>
                     <div className="space-y-1">
@@ -943,7 +943,7 @@ export function ArtPrintCollageIdStudio({
                         onChange={(e) =>
                           setIdCfg((p) => ({ ...p, offsetY: Number(e.target.value) }))
                         }
-                        className="w-full accent-[#0D4F09]"
+                        className="w-full studio-slider"
                       />
                     </div>
                   </div>
@@ -961,7 +961,7 @@ export function ArtPrintCollageIdStudio({
                       onChange={(e) =>
                         setIdCfg((p) => ({ ...p, brightenFace: Number(e.target.value) }))
                       }
-                      className="w-full accent-[#0D4F09]"
+                      className="w-full studio-slider"
                     />
                   </div>
                 </div>

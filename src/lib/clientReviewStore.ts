@@ -40,7 +40,15 @@ function sanitizeStr(val: string | undefined, maxLen: number): string {
 function generateReviewId(): string {
   const chars = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
   let out = "rv_";
-  for (let i = 0; i < 16; i++) {
+  if (typeof crypto !== "undefined" && typeof crypto.getRandomValues === "function") {
+    const bytes = new Uint8Array(20);
+    crypto.getRandomValues(bytes);
+    for (let i = 0; i < bytes.length; i++) {
+      out += chars[bytes[i] % chars.length];
+    }
+    return out;
+  }
+  for (let i = 0; i < 20; i++) {
     out += chars[Math.floor(Math.random() * chars.length)];
   }
   return out;

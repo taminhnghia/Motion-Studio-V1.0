@@ -465,7 +465,7 @@ export function ColorTransferRelightStudio({
         </div>
 
         {/* Right: Mode Controls */}
-        <div className="bg-white border border-[#E3E6E1] rounded-2xl p-4 flex flex-col gap-4 lg:min-h-0 overflow-y-auto">
+        <div className="bg-white border border-[#E3E6E1] rounded-2xl p-3.5 flex flex-col gap-3.5 lg:min-h-0 overflow-y-auto studio-scroll">
           {/* TAB 1: COLOR TRANSFER & .CUBE LUT */}
           {tab === "transfer" && (
             <>
@@ -564,7 +564,7 @@ export function ColorTransferRelightStudio({
                     max={100}
                     value={transferStrength}
                     onChange={(e) => setTransferStrength(Number(e.target.value))}
-                    className="w-full accent-[#0D4F09]"
+                    className="w-full studio-slider"
                   />
                 </div>
 
@@ -639,7 +639,7 @@ export function ColorTransferRelightStudio({
                     onChange={(e) =>
                       setRecolorCfg((p) => ({ ...p, toleranceDeg: Number(e.target.value) }))
                     }
-                    className="w-full accent-[#0D4F09]"
+                    className="w-full studio-slider"
                   />
                 </div>
               </div>
@@ -689,7 +689,7 @@ export function ColorTransferRelightStudio({
                     onChange={(e) =>
                       setRecolorCfg((p) => ({ ...p, targetSatBoost: Number(e.target.value) }))
                     }
-                    className="w-full accent-[#0D4F09]"
+                    className="w-full studio-slider"
                   />
                 </div>
 
@@ -708,7 +708,7 @@ export function ColorTransferRelightStudio({
                     onChange={(e) =>
                       setRecolorCfg((p) => ({ ...p, targetLightShift: Number(e.target.value) }))
                     }
-                    className="w-full accent-[#0D4F09]"
+                    className="w-full studio-slider"
                   />
                 </div>
 
@@ -787,7 +787,7 @@ export function ColorTransferRelightStudio({
                     onChange={(e) =>
                       setRelightCfg((p) => ({ ...p, ambient: Number(e.target.value) }))
                     }
-                    className="w-full accent-[#0D4F09]"
+                    className="w-full studio-slider"
                   />
                 </div>
                 <div className="space-y-1">
@@ -805,7 +805,7 @@ export function ColorTransferRelightStudio({
                     onChange={(e) =>
                       setRelightCfg((p) => ({ ...p, reliefDepth: Number(e.target.value) }))
                     }
-                    className="w-full accent-[#0D4F09]"
+                    className="w-full studio-slider"
                   />
                 </div>
                 <div className="space-y-1">
@@ -823,7 +823,7 @@ export function ColorTransferRelightStudio({
                     onChange={(e) =>
                       setRelightCfg((p) => ({ ...p, specular: Number(e.target.value) }))
                     }
-                    className="w-full accent-[#0D4F09]"
+                    className="w-full studio-slider"
                   />
                 </div>
               </div>
@@ -885,7 +885,7 @@ export function ColorTransferRelightStudio({
                               [key]: { ...p[key], intensity: Number(e.target.value) },
                             }))
                           }
-                          className="w-full accent-[#0D4F09]"
+                          className="w-full studio-slider"
                         />
                         <div className="flex justify-between text-[11px]">
                           <span className="text-[#4F574F]">Độ tỏa chùm sáng</span>
@@ -904,7 +904,7 @@ export function ColorTransferRelightStudio({
                               [key]: { ...p[key], radius: Number(e.target.value) / 100 },
                             }))
                           }
-                          className="w-full accent-[#0D4F09]"
+                          className="w-full studio-slider"
                         />
                       </div>
                     )}

@@ -1,4 +1,5 @@
 import "dotenv/config";
+import fs from "fs";
 import http from "http";
 import express from "express";
 import path from "path";
@@ -10,6 +11,61 @@ const __dirname = path.dirname(__filename);
 
 const PORT = Number(process.env.PORT) || 3000;
 const isProd = process.env.NODE_ENV === "production";
+
+// Lightweight in-memory sliding-window rate limiter for /api/maps/search (20 req/min/IP)
+const RATE_WINDOW_MS = 60_000;
+const RATE_MAX_REQUESTS = 20;
+const rateBuckets = new Map<string, number[]>();
+
+function checkRateLimit(clientKey: string): { allowed: boolean; retryAfterSec: number } {
+  const now = Date.now();
+  const cutoff = now - RATE_WINDOW_MS;
+  const recent = (rateBuckets.get(clientKey) ?? []).filter((ts) => ts > cutoff);
+  if (recent.length >= RATE_MAX_REQUESTS) {
+    const oldest = recent[0] ?? now;
+    const retryAfterSec = Math.max(1, Math.ceil((oldest + RATE_WINDOW_MS - now) / 1000));
+    rateBuckets.set(clientKey, recent);
+    return { allowed: false, retryAfterSec };
+  }
+  recent.push(now);
+  rateBuckets.set(clientKey, recent);
+  if (rateBuckets.size > 2000) {
+    for (const [k, list] of rateBuckets.entries()) {
+      if (list.every((ts) => ts <= cutoff)) rateBuckets.delete(k);
+    }
+  }
+  return { allowed: true, retryAfterSec: 0 };
+}
+
+function getSafePublicBaseUrl(): string | null {
+  const raw = (process.env.APP_URL || "").trim().replace(/\/+$/, "");
+  if (!raw) return null;
+  try {
+    const parsed = new URL(raw);
+    if (parsed.protocol === "https:" || parsed.protocol === "http:") {
+      return `${parsed.origin}${parsed.pathname.replace(/\/+$/, "")}`;
+    }
+  } catch {
+    return null;
+  }
+  return null;
+}
+
+function injectProductionCanonicalHtml(html: string): string {
+  const baseUrl = getSafePublicBaseUrl();
+  if (!baseUrl) return html;
+  const escapedBase = baseUrl.replace(/"/g, "&quot;");
+  let out = html
+    .replace(/content="\/og-thumbnail\.jpg"/g, `content="${escapedBase}/og-thumbnail.jpg"`)
+    .replace(/"image":\s*"\/og-thumbnail\.jpg"/g, `"image": "${escapedBase}/og-thumbnail.jpg"`);
+  if (!out.includes('rel="canonical"')) {
+    out = out.replace(
+      "</head>",
+      `    <link rel="canonical" href="${escapedBase}/" />\n    <meta property="og:url" content="${escapedBase}/" />\n  </head>`
+    );
+  }
+  return out;
+}
 
 function getGeminiClient() {
   const apiKey = process.env.GEMINI_API_KEY;
@@ -89,11 +145,42 @@ function extractMapsGrounding(response: unknown): ExtractedPlace[] {
 
 async function startServer() {
   const app = express();
+  app.set("trust proxy", 1);
+  app.disable("x-powered-by");
   app.use(express.json({ limit: "2mb" }));
+
+  // Production-safe baseline HTTP security headers (iframe-compatible)
+  app.use((_req, res, next) => {
+    res.setHeader("X-Content-Type-Options", "nosniff");
+    res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
+    res.setHeader("Permissions-Policy", "camera=(), microphone=(), geolocation=(self)");
+    next();
+  });
+
+  // Cloud Run / uptime monitor health endpoint
+  app.get("/api/health", (_req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    res.json({
+      status: "ok",
+      service: "roar-motion-studio",
+      uptimeSec: Math.round(process.uptime()),
+      timestamp: new Date().toISOString(),
+    });
+  });
 
   // Google Maps Grounding API endpoint using gemini-4-hydrogen
   app.post("/api/maps/search", async (req, res) => {
     try {
+      const clientKey = req.ip || req.socket.remoteAddress || "unknown";
+      const rate = checkRateLimit(clientKey);
+      if (!rate.allowed) {
+        res.setHeader("Retry-After", String(rate.retryAfterSec));
+        res.status(429).json({
+          error: `Bạn đang tìm kiếm quá nhanh. Vui lòng thử lại sau ${rate.retryAfterSec} giây.`,
+        });
+        return;
+      }
+
       const rawQuery = typeof req.body?.query === "string" ? req.body.query.trim() : "";
       if (!rawQuery) {
         res.status(400).json({ error: "Vui lòng nhập từ khóa địa điểm cần tìm." });
@@ -178,9 +265,35 @@ Trả lời bằng tiếng Việt ngắn gọn, rõ ràng (dạng gạch đầu 
     app.use(vite.middlewares);
   } else {
     const distDir = path.resolve(__dirname, "dist");
-    app.use(express.static(distDir));
+    const indexPath = path.join(distDir, "index.html");
+    const cachedIndexHtml = fs.existsSync(indexPath)
+      ? injectProductionCanonicalHtml(fs.readFileSync(indexPath, "utf-8"))
+      : null;
+
+    app.use(
+      "/assets",
+      express.static(path.join(distDir, "assets"), {
+        maxAge: "1y",
+        immutable: true,
+      })
+    );
+    app.use(
+      express.static(distDir, {
+        index: false,
+        setHeaders(res, filePath) {
+          if (filePath.endsWith("sw.js") || filePath.endsWith(".html") || filePath.endsWith("manifest.webmanifest")) {
+            res.setHeader("Cache-Control", "no-cache");
+          }
+        },
+      })
+    );
     app.get("/{*path}", (_req, res) => {
-      res.sendFile(path.join(distDir, "index.html"));
+      res.setHeader("Cache-Control", "no-cache");
+      if (cachedIndexHtml) {
+        res.type("html").send(cachedIndexHtml);
+        return;
+      }
+      res.sendFile(indexPath);
     });
   }
 

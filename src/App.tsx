@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { User } from "firebase/auth";
 import {
   Briefcase,
@@ -7,6 +7,7 @@ import {
   Layers,
   Link2,
   MapPin,
+  Search,
   SlidersHorizontal,
   Sparkles,
 } from "lucide-react";
@@ -69,63 +70,124 @@ import {
   type InspectorTab,
   type QuickExportTarget,
 } from "./components/StudioInspector";
-import { MapsLocationFinder } from "./components/MapsLocationFinder";
-import { CutoutBrushModal } from "./components/CutoutBrushModal";
-import { StoryboardStudio } from "./components/StoryboardStudio";
-import { MockupStudio } from "./components/MockupStudio";
-import { StickerStudio } from "./components/StickerStudio";
-import { SocialBannerStudio } from "./components/SocialBannerStudio";
-import { WebEmbedStudio } from "./components/WebEmbedStudio";
-import { BatchWatermarkStudio } from "./components/BatchWatermarkStudio";
-import { PosterStandeeStudio } from "./components/PosterStandeeStudio";
-import { BrandSheetStudio } from "./components/BrandSheetStudio";
-import { FaviconPackStudio } from "./components/FaviconPackStudio";
-import { PrintCardStudio } from "./components/PrintCardStudio";
-import { BioLinkStudio } from "./components/BioLinkStudio";
-import { LogoImageLabStudio } from "./components/LogoImageLabStudio";
-import { ProductPhotoStudio } from "./components/ProductPhotoStudio";
-import { CarouselStudio } from "./components/CarouselStudio";
-import { PhotoGradingCropStudio } from "./components/PhotoGradingCropStudio";
-import { VietQrHubStudio } from "./components/VietQrHubStudio";
-import { VoucherFactoryStudio } from "./components/VoucherFactoryStudio";
-import { IdentityCampaignStudio } from "./components/IdentityCampaignStudio";
-import { PdfExifPosterStudio } from "./components/PdfExifPosterStudio";
-import { ProPhotoLabStudio } from "./components/ProPhotoLabStudio";
-import { ColorTransferRelightStudio } from "./components/ColorTransferRelightStudio";
-import { ReelSlideshowStudio } from "./components/ReelSlideshowStudio";
-import { ArtPrintCollageIdStudio } from "./components/ArtPrintCollageIdStudio";
-import { ClientReviewModal } from "./components/ClientReviewModal";
-import { ClientReviewPage } from "./components/ClientReviewPage";
-import { WorkspaceModal } from "./components/WorkspaceModal";
 import { OfflineIndicator } from "./components/OfflineIndicator";
+import {
+  CommandPaletteModal,
+  ToolkitCategoryBar,
+  ToolkitHubDirectory,
+  type CommandJumpTarget,
+} from "./components/ToolkitCommandHub";
+import type { ToolkitTabId } from "./lib/toolkitCatalog";
 import { exportProjectSnapshotJson, parseProjectSnapshotFile } from "./lib/projectFile";
+
+// Lazy-loaded workspaces & 21 toolkit studios (splits initial 5MB bundle into fast on-demand chunks)
+const MapsLocationFinder = lazy(() =>
+  import("./components/MapsLocationFinder").then((m) => ({ default: m.MapsLocationFinder }))
+);
+const CutoutBrushModal = lazy(() =>
+  import("./components/CutoutBrushModal").then((m) => ({ default: m.CutoutBrushModal }))
+);
+const StoryboardStudio = lazy(() =>
+  import("./components/StoryboardStudio").then((m) => ({ default: m.StoryboardStudio }))
+);
+const MockupStudio = lazy(() =>
+  import("./components/MockupStudio").then((m) => ({ default: m.MockupStudio }))
+);
+const StickerStudio = lazy(() =>
+  import("./components/StickerStudio").then((m) => ({ default: m.StickerStudio }))
+);
+const SocialBannerStudio = lazy(() =>
+  import("./components/SocialBannerStudio").then((m) => ({ default: m.SocialBannerStudio }))
+);
+const WebEmbedStudio = lazy(() =>
+  import("./components/WebEmbedStudio").then((m) => ({ default: m.WebEmbedStudio }))
+);
+const BatchWatermarkStudio = lazy(() =>
+  import("./components/BatchWatermarkStudio").then((m) => ({ default: m.BatchWatermarkStudio }))
+);
+const PosterStandeeStudio = lazy(() =>
+  import("./components/PosterStandeeStudio").then((m) => ({ default: m.PosterStandeeStudio }))
+);
+const BrandSheetStudio = lazy(() =>
+  import("./components/BrandSheetStudio").then((m) => ({ default: m.BrandSheetStudio }))
+);
+const FaviconPackStudio = lazy(() =>
+  import("./components/FaviconPackStudio").then((m) => ({ default: m.FaviconPackStudio }))
+);
+const PrintCardStudio = lazy(() =>
+  import("./components/PrintCardStudio").then((m) => ({ default: m.PrintCardStudio }))
+);
+const BioLinkStudio = lazy(() =>
+  import("./components/BioLinkStudio").then((m) => ({ default: m.BioLinkStudio }))
+);
+const LogoImageLabStudio = lazy(() =>
+  import("./components/LogoImageLabStudio").then((m) => ({ default: m.LogoImageLabStudio }))
+);
+const ProductPhotoStudio = lazy(() =>
+  import("./components/ProductPhotoStudio").then((m) => ({ default: m.ProductPhotoStudio }))
+);
+const CarouselStudio = lazy(() =>
+  import("./components/CarouselStudio").then((m) => ({ default: m.CarouselStudio }))
+);
+const PhotoGradingCropStudio = lazy(() =>
+  import("./components/PhotoGradingCropStudio").then((m) => ({
+    default: m.PhotoGradingCropStudio,
+  }))
+);
+const VietQrHubStudio = lazy(() =>
+  import("./components/VietQrHubStudio").then((m) => ({ default: m.VietQrHubStudio }))
+);
+const VoucherFactoryStudio = lazy(() =>
+  import("./components/VoucherFactoryStudio").then((m) => ({ default: m.VoucherFactoryStudio }))
+);
+const IdentityCampaignStudio = lazy(() =>
+  import("./components/IdentityCampaignStudio").then((m) => ({
+    default: m.IdentityCampaignStudio,
+  }))
+);
+const PdfExifPosterStudio = lazy(() =>
+  import("./components/PdfExifPosterStudio").then((m) => ({ default: m.PdfExifPosterStudio }))
+);
+const ProPhotoLabStudio = lazy(() =>
+  import("./components/ProPhotoLabStudio").then((m) => ({ default: m.ProPhotoLabStudio }))
+);
+const ColorTransferRelightStudio = lazy(() =>
+  import("./components/ColorTransferRelightStudio").then((m) => ({
+    default: m.ColorTransferRelightStudio,
+  }))
+);
+const ReelSlideshowStudio = lazy(() =>
+  import("./components/ReelSlideshowStudio").then((m) => ({ default: m.ReelSlideshowStudio }))
+);
+const ArtPrintCollageIdStudio = lazy(() =>
+  import("./components/ArtPrintCollageIdStudio").then((m) => ({
+    default: m.ArtPrintCollageIdStudio,
+  }))
+);
+const ClientReviewModal = lazy(() =>
+  import("./components/ClientReviewModal").then((m) => ({ default: m.ClientReviewModal }))
+);
+const ClientReviewPage = lazy(() =>
+  import("./components/ClientReviewPage").then((m) => ({ default: m.ClientReviewPage }))
+);
+const WorkspaceModal = lazy(() =>
+  import("./components/WorkspaceModal").then((m) => ({ default: m.WorkspaceModal }))
+);
+
+function StudioChunkFallback() {
+  return (
+    <div className="flex-1 min-h-[320px] bg-white border border-[#E3E6E1] rounded-2xl p-6 flex flex-col items-center justify-center gap-2.5 text-center">
+      <div className="w-6 h-6 rounded-full border-2 border-[#0D4F09]/25 border-t-[#0D4F09] animate-spin" />
+      <p className="text-xs font-medium text-[#5E665E]">Đang mở xưởng làm việc...</p>
+    </div>
+  );
+}
 
 const DEFAULT_LOGO_NAME = "ROAR COFFEE (Logo mẫu)";
 
 type MobileSection = "presets" | "customize" | "export" | "suite" | "maps";
 type DesktopView = "studio" | "storyboard" | "mockup" | "toolkit" | "maps";
-type ToolkitTab =
-  | "color-relight"
-  | "reel-maker"
-  | "art-collage-id"
-  | "pro-photo-lab"
-  | "vietqr"
-  | "voucher"
-  | "identity-campaign"
-  | "pdf-poster"
-  | "product-photo"
-  | "logo-lab"
-  | "carousel"
-  | "photo-grading"
-  | "print-card"
-  | "bio-link"
-  | "brand-sheet"
-  | "batch-watermark"
-  | "poster"
-  | "favicon"
-  | "sticker"
-  | "banner"
-  | "embed";
+type ToolkitTab = ToolkitTabId;
 type MobileSuiteTool = "storyboard" | "mockup" | ToolkitTab;
 
 export default function App() {
@@ -162,6 +224,8 @@ export default function App() {
   const [desktopView, setDesktopView] = useState<DesktopView>("studio");
   const [toolkitTab, setToolkitTab] = useState<ToolkitTab>("color-relight");
   const [mobileSuiteTool, setMobileSuiteTool] = useState<MobileSuiteTool>("color-relight");
+  const [toolkitHubOpen, setToolkitHubOpen] = useState(false);
+  const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
   const [isPlaying, setIsPlaying] = useState(true);
   const [loop, setLoop] = useState(true);
   const [progress, setProgress] = useState(0);
@@ -225,6 +289,37 @@ export default function App() {
   const handleChangeLang = useCallback((nextLang: AppLang) => {
     setLang(nextLang);
     saveLang(nextLang);
+  }, []);
+
+  // Global ⌘K / Ctrl+K shortcut to jump instantly to any of 25 studios
+  useEffect(() => {
+    const onGlobalKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setCommandPaletteOpen((open) => !open);
+      }
+    };
+    window.addEventListener("keydown", onGlobalKeyDown);
+    return () => window.removeEventListener("keydown", onGlobalKeyDown);
+  }, []);
+
+  const handleCommandJump = useCallback((target: CommandJumpTarget) => {
+    if (target.kind === "view") {
+      setDesktopView(target.view);
+      setToolkitHubOpen(false);
+      if (target.view === "studio") setMobileSection("presets");
+      else if (target.view === "maps") setMobileSection("maps");
+      else {
+        setMobileSection("suite");
+        setMobileSuiteTool(target.view);
+      }
+      return;
+    }
+    setDesktopView("toolkit");
+    setToolkitTab(target.tab);
+    setMobileSection("suite");
+    setMobileSuiteTool(target.tab);
+    setToolkitHubOpen(false);
   }, []);
 
   const handleSignInGoogle = useCallback(async () => {
@@ -1195,14 +1290,16 @@ export default function App() {
 
   if (activeReviewId) {
     return (
-      <ClientReviewPage
-        reviewId={activeReviewId}
-        logo={segmentedLogo}
-        user={user}
-        authBusy={authBusy}
-        onSignInGoogle={() => void handleSignInGoogle()}
-        onBackToStudio={handleCloseReviewPage}
-      />
+      <Suspense fallback={<StudioChunkFallback />}>
+        <ClientReviewPage
+          reviewId={activeReviewId}
+          logo={segmentedLogo}
+          user={user}
+          authBusy={authBusy}
+          onSignInGoogle={() => void handleSignInGoogle()}
+          onBackToStudio={handleCloseReviewPage}
+        />
+      </Suspense>
     );
   }
 
@@ -1249,12 +1346,20 @@ export default function App() {
                   type="button"
                   onClick={() => {
                     setDesktopView(navItem.id);
-                    if (navItem.id === "storyboard") setMobileSuiteTool("storyboard");
-                    else if (navItem.id === "mockup") setMobileSuiteTool("mockup");
-                    else if (navItem.id === "toolkit") setMobileSuiteTool(toolkitTab);
+                    if (navItem.id === "storyboard") {
+                      setMobileSuiteTool("storyboard");
+                      setToolkitHubOpen(false);
+                    } else if (navItem.id === "mockup") {
+                      setMobileSuiteTool("mockup");
+                      setToolkitHubOpen(false);
+                    } else if (navItem.id === "toolkit") {
+                      setMobileSuiteTool(toolkitTab);
+                    }
                   }}
-                  className={`transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                    active ? "text-[#0D4F09] font-semibold" : "hover:text-[#141714]"
+                  className={`h-12 inline-flex items-center border-b-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                    active
+                      ? "border-[#0D4F09] text-[#0D4F09] font-semibold"
+                      : "border-transparent hover:text-[#141714]"
                   }`}
                 >
                   {navItem.label}
@@ -1263,8 +1368,18 @@ export default function App() {
             })}
           </nav>
 
-          {/* Zone 3: Live Review + Compact Multi-Brand/Account Trigger + Primary Export CTA */}
-          <div className="flex items-center gap-2 shrink-0">
+          {/* Zone 3: Quick Search (⌘K) + Live Review + Compact Multi-Brand/Account Trigger + Primary Export CTA */}
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => setCommandPaletteOpen(true)}
+              className="inline-flex items-center gap-1.5 px-2 sm:px-2.5 min-h-[34px] text-xs font-medium text-[#4F574F] bg-white hover:bg-[#EFF2EE] hover:text-[#141714] border border-[#DCE1DA] rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              title="Tìm nhanh bất kỳ công cụ nào trong 25 xưởng (⌘K / Ctrl+K)"
+            >
+              <Search className="w-3.5 h-3.5 text-[#0D4F09]" />
+              <kbd className="hidden xl:inline text-[10px] font-mono text-[#6E766E]">⌘K</kbd>
+            </button>
+
             <button
               type="button"
               onClick={() => setReviewModalOpen(true)}
@@ -1440,117 +1555,102 @@ export default function App() {
                 : "lg:hidden"
             }`}
           >
-            {/* Mobile Unified Suite Switcher (all 10 extended tools) */}
-            <div className="lg:hidden flex items-center gap-1 p-1 bg-white border border-[#E3E6E1] rounded-xl overflow-x-auto no-scrollbar shrink-0">
-              {(
-                [
-                  { id: "color-relight", label: t.tkColorRelight },
-                  { id: "reel-maker", label: t.tkReelMaker },
-                  { id: "art-collage-id", label: t.tkArtCollageId },
-                  { id: "pro-photo-lab", label: t.tkProPhotoLab },
-                  { id: "vietqr", label: t.tkVietQr },
-                  { id: "voucher", label: t.tkVoucher },
-                  { id: "identity-campaign", label: t.tkIdentity },
-                  { id: "pdf-poster", label: t.tkPdfPoster },
-                  { id: "product-photo", label: t.tkProductPhoto },
-                  { id: "logo-lab", label: t.tkLogoLab },
-                  { id: "carousel", label: t.tkCarousel },
-                  { id: "photo-grading", label: t.tkPhotoGrading },
-                  { id: "print-card", label: t.tkPrintCard },
-                  { id: "bio-link", label: t.tkBioLink },
-                  { id: "brand-sheet", label: t.tkBrandSheet },
-                  { id: "storyboard", label: "Storyboard" },
-                  { id: "mockup", label: "Mockup" },
-                  { id: "batch-watermark", label: t.tkWatermark },
-                  { id: "poster", label: t.tkPoster },
-                  { id: "sticker", label: t.tkSticker },
-                  { id: "banner", label: t.tkBanner },
-                  { id: "favicon", label: t.tkFavicon },
-                  { id: "embed", label: t.tkEmbed },
-                ] as const
-              ).map((tool) => {
-                const active = mobileSuiteTool === tool.id;
-                return (
+            {/* Mobile Compact Suite Switcher (3 Top Tabs + Grouped Toolkit Bar when in Toolkit) */}
+            <div className="lg:hidden flex flex-col gap-2 shrink-0">
+              <div className="flex items-center justify-between gap-1.5 p-1 bg-white border border-[#E3E6E1] rounded-xl">
+                <div className="flex items-center gap-1">
                   <button
-                    key={tool.id}
                     type="button"
                     onClick={() => {
-                      setMobileSuiteTool(tool.id);
-                      if (tool.id === "storyboard") setDesktopView("storyboard");
-                      else if (tool.id === "mockup") setDesktopView("mockup");
-                      else {
-                        setDesktopView("toolkit");
-                        setToolkitTab(tool.id);
-                      }
+                      setDesktopView("toolkit");
+                      setMobileSuiteTool(toolkitTab);
                     }}
-                    className={`px-3 min-h-[34px] text-xs font-medium rounded-lg whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
-                      active
+                    className={`px-3 min-h-[32px] text-xs font-semibold rounded-lg whitespace-nowrap cursor-pointer transition-colors ${
+                      mobileSuiteTool !== "storyboard" && mobileSuiteTool !== "mockup"
                         ? "bg-[#0D4F09] text-white"
                         : "text-[#4F574F] hover:text-[#141714]"
                     }`}
                   >
-                    {tool.label}
+                    {lang === "en" ? "Toolkit (21)" : "Kho công cụ (21)"}
                   </button>
-                );
-              })}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMobileSuiteTool("storyboard");
+                      setDesktopView("storyboard");
+                      setToolkitHubOpen(false);
+                    }}
+                    className={`px-3 min-h-[32px] text-xs font-medium rounded-lg whitespace-nowrap cursor-pointer transition-colors ${
+                      mobileSuiteTool === "storyboard"
+                        ? "bg-[#0D4F09] text-white font-semibold"
+                        : "text-[#4F574F] hover:text-[#141714]"
+                    }`}
+                  >
+                    Storyboard
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMobileSuiteTool("mockup");
+                      setDesktopView("mockup");
+                      setToolkitHubOpen(false);
+                    }}
+                    className={`px-3 min-h-[32px] text-xs font-medium rounded-lg whitespace-nowrap cursor-pointer transition-colors ${
+                      mobileSuiteTool === "mockup"
+                        ? "bg-[#0D4F09] text-white font-semibold"
+                        : "text-[#4F574F] hover:text-[#141714]"
+                    }`}
+                  >
+                    Mockup
+                  </button>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setCommandPaletteOpen(true)}
+                  className="p-2 text-[#0D4F09] hover:bg-[#ECF5EB] rounded-lg cursor-pointer"
+                  aria-label="Tìm nhanh công cụ"
+                >
+                  <Search className="w-4 h-4" />
+                </button>
+              </div>
+
+              {mobileSuiteTool !== "storyboard" && mobileSuiteTool !== "mockup" && (
+                <ToolkitCategoryBar
+                  activeTab={toolkitTab}
+                  showHubGrid={toolkitHubOpen}
+                  lang={lang}
+                  onSelectTool={(id) => {
+                    setToolkitTab(id);
+                    setMobileSuiteTool(id);
+                    setDesktopView("toolkit");
+                    setToolkitHubOpen(false);
+                  }}
+                  onToggleHubGrid={() => setToolkitHubOpen((v) => !v)}
+                  onOpenCommandPalette={() => setCommandPaletteOpen(true)}
+                />
+              )}
             </div>
 
-            {/* Desktop Sub-Switcher for "Kho công cụ" Toolkit */}
+            {/* Desktop Grouped 4-Category Toolkit Bar (Zero Horizontal Clutter) */}
             {desktopView === "toolkit" && (
-              <div className="hidden lg:flex items-center justify-between gap-3 shrink-0">
-                <div className="inline-flex items-center gap-1 p-1 bg-white border border-[#E3E6E1] rounded-xl overflow-x-auto no-scrollbar">
-                  {(
-                    [
-                      { id: "color-relight", label: t.tkColorRelight },
-                      { id: "reel-maker", label: t.tkReelMaker },
-                      { id: "art-collage-id", label: t.tkArtCollageId },
-                      { id: "pro-photo-lab", label: t.tkProPhotoLab },
-                      { id: "vietqr", label: t.tkVietQr },
-                      { id: "voucher", label: t.tkVoucher },
-                      { id: "identity-campaign", label: t.tkIdentity },
-                      { id: "pdf-poster", label: t.tkPdfPoster },
-                      { id: "product-photo", label: t.tkProductPhoto },
-                      { id: "logo-lab", label: t.tkLogoLab },
-                      { id: "carousel", label: t.tkCarousel },
-                      { id: "photo-grading", label: t.tkPhotoGrading },
-                      { id: "print-card", label: t.tkPrintCard },
-                      { id: "bio-link", label: t.tkBioLink },
-                      { id: "brand-sheet", label: t.tkBrandSheet },
-                      { id: "batch-watermark", label: t.tkWatermark },
-                      { id: "poster", label: t.tkPoster },
-                      { id: "favicon", label: t.tkFavicon },
-                      { id: "sticker", label: t.tkSticker },
-                      { id: "banner", label: t.tkBanner },
-                      { id: "embed", label: t.tkEmbed },
-                    ] as const
-                  ).map((item) => {
-                    const active = toolkitTab === item.id;
-                    return (
-                      <button
-                        key={item.id}
-                        type="button"
-                        onClick={() => {
-                          setToolkitTab(item.id);
-                          setMobileSuiteTool(item.id);
-                        }}
-                        className={`px-3 min-h-[32px] text-xs font-medium rounded-lg whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
-                          active
-                            ? "bg-[#0D4F09] text-white"
-                            : "text-[#4F574F] hover:text-[#141714]"
-                        }`}
-                      >
-                        {item.label}
-                      </button>
-                    );
-                  })}
-                </div>
-                <span className="hidden xl:inline text-xs text-[#5E665E] whitespace-nowrap shrink-0">
-                  {t.tkFreeNote}
-                </span>
+              <div className="hidden lg:block shrink-0">
+                <ToolkitCategoryBar
+                  activeTab={toolkitTab}
+                  showHubGrid={toolkitHubOpen}
+                  lang={lang}
+                  onSelectTool={(id) => {
+                    setToolkitTab(id);
+                    setMobileSuiteTool(id);
+                    setToolkitHubOpen(false);
+                  }}
+                  onToggleHubGrid={() => setToolkitHubOpen((v) => !v)}
+                  onOpenCommandPalette={() => setCommandPaletteOpen(true)}
+                />
               </div>
             )}
 
             {/* Render Active Extended Tool */}
+            <Suspense fallback={<StudioChunkFallback />}>
             {(desktopView === "storyboard" ||
               (mobileSection === "suite" && mobileSuiteTool === "storyboard")) && (
               <div
@@ -1584,6 +1684,36 @@ export default function App() {
               </div>
             )}
 
+            {/* All 21 Tools Visual Directory Hub */}
+            {toolkitHubOpen &&
+              (desktopView === "toolkit" ||
+                (mobileSection === "suite" &&
+                  mobileSuiteTool !== "storyboard" &&
+                  mobileSuiteTool !== "mockup")) && (
+                <div
+                  className={`flex-1 lg:min-h-0 flex-col ${
+                    mobileSection === "suite" &&
+                    mobileSuiteTool !== "storyboard" &&
+                    mobileSuiteTool !== "mockup"
+                      ? "flex"
+                      : "hidden"
+                  } ${desktopView === "toolkit" ? "lg:flex" : "lg:hidden"}`}
+                >
+                  <ToolkitHubDirectory
+                    activeTab={toolkitTab}
+                    lang={lang}
+                    onSelectTool={(id) => {
+                      setToolkitTab(id);
+                      setMobileSuiteTool(id);
+                      setDesktopView("toolkit");
+                      setToolkitHubOpen(false);
+                    }}
+                  />
+                </div>
+              )}
+
+            {!toolkitHubOpen && (
+              <>
             {((desktopView === "toolkit" && toolkitTab === "color-relight") ||
               (mobileSection === "suite" && mobileSuiteTool === "color-relight")) && (
               <div
@@ -1975,78 +2105,105 @@ export default function App() {
                 <WebEmbedStudio logo={segmentedLogo} config={config} />
               </div>
             )}
+              </>
+            )}
+            </Suspense>
           </div>
         )}
 
-        {/* 3. Google Maps Grounding Store Finder */}
-        <div
-          className={`flex-1 lg:min-h-0 ${
-            mobileSection === "maps" ? "block" : "hidden"
-          } ${desktopView === "maps" ? "lg:block" : "lg:hidden"}`}
-        >
-          <MapsLocationFinder
-            activeLocationBadge={config.locationBadge}
-            onApplyLocationBadge={handleApplyLocationBadge}
-          />
-        </div>
+        {/* 3. Google Maps Grounding Store Finder (loaded on demand) */}
+        {(desktopView === "maps" || mobileSection === "maps") && (
+          <div
+            className={`flex-1 lg:min-h-0 flex flex-col ${
+              mobileSection === "maps" ? "flex" : "hidden"
+            } ${desktopView === "maps" ? "lg:flex" : "lg:hidden"}`}
+          >
+            <Suspense fallback={<StudioChunkFallback />}>
+              <MapsLocationFinder
+                activeLocationBadge={config.locationBadge}
+                onApplyLocationBadge={handleApplyLocationBadge}
+              />
+            </Suspense>
+          </div>
+        )}
       </main>
 
       {/* Manual Cutout Brush & Before/After Split Comparison Modal */}
-      <CutoutBrushModal
-        open={brushModalOpen}
-        loadedImage={loadedImage}
-        segmentedLogo={segmentedLogo}
-        config={config}
-        existingMaskCanvas={manualMaskCanvas}
-        onApplyMask={(mask) => setManualMaskCanvas(mask)}
-        onClose={() => setBrushModalOpen(false)}
-      />
+      {brushModalOpen && (
+        <Suspense fallback={null}>
+          <CutoutBrushModal
+            open={brushModalOpen}
+            loadedImage={loadedImage}
+            segmentedLogo={segmentedLogo}
+            config={config}
+            existingMaskCanvas={manualMaskCanvas}
+            onApplyMask={(mask) => setManualMaskCanvas(mask)}
+            onClose={() => setBrushModalOpen(false)}
+          />
+        </Suspense>
+      )}
 
       {/* Multi-Brand Cloud Workspace, White-Label Agency, Bilingual VI/EN & PWA Modal */}
-      <WorkspaceModal
-        open={workspaceOpen}
-        onClose={() => setWorkspaceOpen(false)}
-        user={user}
-        authBusy={authBusy}
-        authError={authError}
-        onSignInGoogle={() => void handleSignInGoogle()}
-        onSignOut={() => void handleSignOut()}
-        brands={brands}
-        activeBrandId={activeBrandId}
-        onSaveCurrentAsBrand={handleSaveCurrentAsBrand}
-        onSelectBrand={handleSelectBrand}
-        onDeleteBrand={handleDeleteBrand}
-        agency={agency}
-        onSaveAgency={handleSaveAgency}
-        onExportDeliveryKit={() => void runClientDeliveryKitExport()}
-        lang={lang}
-        onChangeLang={handleChangeLang}
-        currentLocation={config.locationBadge}
-        currentHotline={config.ctaText}
-        currentQrUrl={config.qrUrl}
-      />
+      {workspaceOpen && (
+        <Suspense fallback={null}>
+          <WorkspaceModal
+            open={workspaceOpen}
+            onClose={() => setWorkspaceOpen(false)}
+            user={user}
+            authBusy={authBusy}
+            authError={authError}
+            onSignInGoogle={() => void handleSignInGoogle()}
+            onSignOut={() => void handleSignOut()}
+            brands={brands}
+            activeBrandId={activeBrandId}
+            onSaveCurrentAsBrand={handleSaveCurrentAsBrand}
+            onSelectBrand={handleSelectBrand}
+            onDeleteBrand={handleDeleteBrand}
+            agency={agency}
+            onSaveAgency={handleSaveAgency}
+            onExportDeliveryKit={() => void runClientDeliveryKitExport()}
+            lang={lang}
+            onChangeLang={handleChangeLang}
+            currentLocation={config.locationBadge}
+            currentHotline={config.ctaText}
+            currentQrUrl={config.qrUrl}
+          />
+        </Suspense>
+      )}
 
       {/* Client Live Review Links Modal */}
-      <ClientReviewModal
-        open={reviewModalOpen}
-        onClose={() => setReviewModalOpen(false)}
-        user={user}
-        authBusy={authBusy}
-        onSignInGoogle={() => void handleSignInGoogle()}
-        brandName={activeBrand?.brandName || "ROAR COFFEE"}
-        studioName={agency.studioName || "ROAR Motion Studio"}
-        config={config}
-        onOpenPreviewReviewId={(id) => {
-          try {
-            const u = new URL(window.location.href);
-            u.searchParams.set("review", id);
-            window.history.replaceState({}, "", u.toString());
-          } catch {
-            // Ignore history errors
-          }
-          setReviewModalOpen(false);
-          setActiveReviewId(id);
-        }}
+      {reviewModalOpen && (
+        <Suspense fallback={null}>
+          <ClientReviewModal
+            open={reviewModalOpen}
+            onClose={() => setReviewModalOpen(false)}
+            user={user}
+            authBusy={authBusy}
+            onSignInGoogle={() => void handleSignInGoogle()}
+            brandName={activeBrand?.brandName || "ROAR COFFEE"}
+            studioName={agency.studioName || "ROAR Motion Studio"}
+            config={config}
+            onOpenPreviewReviewId={(id) => {
+              try {
+                const u = new URL(window.location.href);
+                u.searchParams.set("review", id);
+                window.history.replaceState({}, "", u.toString());
+              } catch {
+                // Ignore history errors
+              }
+              setReviewModalOpen(false);
+              setActiveReviewId(id);
+            }}
+          />
+        </Suspense>
+      )}
+
+      {/* Global ⌘K Quick Command Palette */}
+      <CommandPaletteModal
+        open={commandPaletteOpen}
+        lang={lang}
+        onClose={() => setCommandPaletteOpen(false)}
+        onSelect={handleCommandJump}
       />
 
       {/* PWA Offline Status Banner */}

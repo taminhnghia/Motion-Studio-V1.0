@@ -49,7 +49,8 @@ export function buildEmailSignatureHtml(
   cfg: EmailSignatureConfig,
   logoDataUrl: string
 ): string {
-  const accent = cfg.accentColor || "#0D4F09";
+  const rawAccent = (cfg.accentColor || "#0D4F09").trim();
+  const safeAccent = /^#[0-9a-fA-F]{3,8}$/.test(rawAccent) ? rawAccent : "#0D4F09";
   const name = escapeHtml(cfg.fullName || "Nguyễn Minh Anh");
   const roleCompany = escapeHtml([cfg.role, cfg.company].filter(Boolean).join(" · "));
   const phone = escapeHtml(cfg.phone);
@@ -58,11 +59,13 @@ export function buildEmailSignatureHtml(
   const address = escapeHtml(cfg.address);
   const social = escapeHtml(cfg.zaloOrFb);
 
-  const logoCell = logoDataUrl
-    ? `<td style="padding-right:16px;vertical-align:middle;"><img src="${logoDataUrl}" alt="${escapeHtml(cfg.company)}" style="display:block;max-width:96px;max-height:76px;height:auto;border:0;" /></td>`
+  const safeLogoUrl = /^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(logoDataUrl)
+    ? logoDataUrl
+    : "";
+  const logoCell = safeLogoUrl
+    ? `<td style="padding-right:16px;vertical-align:middle;"><img src="${safeLogoUrl}" alt="${escapeHtml(cfg.company)}" style="display:block;max-width:96px;max-height:76px;height:auto;border:0;" /></td>`
     : "";
 
-  const safeAccent = /^#[0-9a-fA-F]{3,8}$/.test(accent.trim()) ? accent.trim() : "#0D4F09";
   const rawWebsite = cfg.website.trim();
   const safeHrefWebsite = rawWebsite
     ? /^https?:\/\//i.test(rawWebsite)
@@ -82,7 +85,7 @@ export function buildEmailSignatureHtml(
 
   const extraRow = [
     address ? `<span>${address}</span>` : "",
-    social ? `<span style="color:${accent};font-weight:600;">${social}</span>` : "",
+    social ? `<span style="color:${safeAccent};font-weight:600;">${social}</span>` : "",
   ]
     .filter(Boolean)
     .join(' <span style="color:#B5BDB5;">·</span> ');
@@ -93,7 +96,7 @@ export function buildEmailSignatureHtml(
     ${logoCell}
     <td style="vertical-align:middle;">
       <div style="font-size:16px;font-weight:700;color:#141714;line-height:1.3;">${name}</div>
-      <div style="font-size:12px;font-weight:600;color:${accent};margin-top:2px;">${roleCompany}</div>
+      <div style="font-size:12px;font-weight:600;color:${safeAccent};margin-top:2px;">${roleCompany}</div>
       <div style="height:1px;background:#E3E6E1;margin:8px 0;"></div>
       <div style="font-size:12px;color:#3A423A;line-height:1.6;">${linksRow}</div>
       ${extraRow ? `<div style="font-size:11px;color:#5E665E;margin-top:3px;line-height:1.5;">${extraRow}</div>` : ""}
@@ -103,7 +106,7 @@ export function buildEmailSignatureHtml(
   }
 
   if (cfg.layout === "compact-bar") {
-    return `<table cellpadding="0" cellspacing="0" border="0" style="font-family:Arial,Helvetica,sans-serif;border-top:2px solid ${accent};padding-top:10px;max-width:560px;color:#141714;">
+    return `<table cellpadding="0" cellspacing="0" border="0" style="font-family:Arial,Helvetica,sans-serif;border-top:2px solid ${safeAccent};padding-top:10px;max-width:560px;color:#141714;">
   <tr>
     ${logoCell}
     <td style="vertical-align:middle;">
@@ -119,9 +122,9 @@ export function buildEmailSignatureHtml(
   return `<table cellpadding="0" cellspacing="0" border="0" style="font-family:Arial,Helvetica,sans-serif;max-width:540px;color:#141714;">
   <tr>
     ${logoCell}
-    <td style="border-left:2px solid ${accent};padding-left:16px;vertical-align:middle;">
+    <td style="border-left:2px solid ${safeAccent};padding-left:16px;vertical-align:middle;">
       <div style="font-size:16px;font-weight:700;color:#141714;line-height:1.25;">${name}</div>
-      <div style="font-size:12px;font-weight:600;color:${accent};margin-top:2px;margin-bottom:8px;">${roleCompany}</div>
+      <div style="font-size:12px;font-weight:600;color:${safeAccent};margin-top:2px;margin-bottom:8px;">${roleCompany}</div>
       <div style="font-size:12px;color:#2C332C;line-height:1.6;">${linksRow}</div>
       ${extraRow ? `<div style="font-size:11px;color:#5E665E;margin-top:3px;line-height:1.5;">${extraRow}</div>` : ""}
     </td>

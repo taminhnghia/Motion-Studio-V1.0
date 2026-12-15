@@ -3,6 +3,7 @@ import {
   deleteDoc,
   doc,
   getDoc,
+  limit,
   onSnapshot,
   orderBy,
   query,
@@ -109,7 +110,11 @@ export function subscribeCloudBrands(
   onError?: (msg: string) => void
 ): () => void {
   const path = `users/${userId}/brands`;
-  const q = query(collection(db, "users", userId, "brands"), orderBy("updatedAt", "desc"));
+  const q = query(
+    collection(db, "users", userId, "brands"),
+    orderBy("updatedAt", "desc"),
+    limit(50)
+  );
   return onSnapshot(
     q,
     (snap) => {

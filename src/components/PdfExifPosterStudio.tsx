@@ -565,7 +565,7 @@ export function PdfExifPosterStudio({ logo, activeBrandName }: PdfExifPosterStud
                 <span className="text-xs">Hỗ trợ chọn nhiều ảnh cùng lúc (JPG, PNG, WebP)</span>
               </button>
             ) : (
-              <div className="flex-1 overflow-y-auto pr-1 grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3 content-start">
+              <div className="flex-1 overflow-y-auto studio-scroll pr-1 grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3 content-start">
                 {pdfItems.map((item, idx) => (
                   <div
                     key={item.id}
@@ -640,7 +640,7 @@ export function PdfExifPosterStudio({ logo, activeBrandName }: PdfExifPosterStud
           </div>
 
           {/* Right: Export Settings for PDF & EXIF Stripper */}
-          <div className="bg-white border border-[#E3E6E1] rounded-2xl p-4 flex flex-col gap-4 lg:min-h-0 overflow-y-auto">
+          <div className="bg-white border border-[#E3E6E1] rounded-2xl p-4 flex flex-col gap-4 lg:min-h-0 overflow-y-auto studio-scroll">
             {/* Section A: PDF Export */}
             <div className="space-y-3">
               <div className="flex items-center gap-2">
@@ -688,7 +688,7 @@ export function PdfExifPosterStudio({ logo, activeBrandName }: PdfExifPosterStud
                   step={8}
                   value={marginPx}
                   onChange={(e) => setMarginPx(Number(e.target.value))}
-                  className="w-full accent-[#0D4F09]"
+                  className="w-full studio-slider"
                 />
               </div>
 
@@ -704,7 +704,7 @@ export function PdfExifPosterStudio({ logo, activeBrandName }: PdfExifPosterStud
                   step={1}
                   value={jpegQuality}
                   onChange={(e) => setJpegQuality(Number(e.target.value))}
-                  className="w-full accent-[#0D4F09]"
+                  className="w-full studio-slider"
                 />
               </div>
 
@@ -795,7 +795,7 @@ export function PdfExifPosterStudio({ logo, activeBrandName }: PdfExifPosterStud
         /* ==================== MODE 2: QUICK POSTER CANVA MINI ==================== */
         <div className="flex-1 lg:min-h-0 grid grid-cols-1 lg:grid-cols-[260px_minmax(0,1fr)_320px] gap-3">
           {/* Left Rail: Templates, Background & Quick Add Elements */}
-          <div className="bg-white border border-[#E3E6E1] rounded-2xl p-3.5 flex flex-col gap-4 lg:min-h-0 overflow-y-auto">
+          <div className="bg-white border border-[#E3E6E1] rounded-2xl p-3.5 flex flex-col gap-4 lg:min-h-0 overflow-y-auto studio-scroll">
             {/* Add Elements */}
             <div className="space-y-2">
               <div className="text-[11px] font-bold uppercase tracking-wider text-[#5E665E]">
@@ -928,7 +928,7 @@ export function PdfExifPosterStudio({ logo, activeBrandName }: PdfExifPosterStud
                   max={75}
                   value={posterOverlay}
                   onChange={(e) => setPosterOverlay(Number(e.target.value))}
-                  className="w-full accent-[#0D4F09]"
+                  className="w-full studio-slider"
                 />
               </div>
             </div>
@@ -1013,7 +1013,7 @@ export function PdfExifPosterStudio({ logo, activeBrandName }: PdfExifPosterStud
           </div>
 
           {/* Right Rail: Layer Inspector + Save Template + Export PNG */}
-          <div className="bg-white border border-[#E3E6E1] rounded-2xl p-3.5 flex flex-col gap-4 lg:min-h-0 overflow-y-auto">
+          <div className="bg-white border border-[#E3E6E1] rounded-2xl p-3.5 flex flex-col gap-4 lg:min-h-0 overflow-y-auto studio-scroll">
             {selectedLayer ? (
               <div className="space-y-3">
                 <div className="flex items-center justify-between">
@@ -1058,7 +1058,7 @@ export function PdfExifPosterStudio({ logo, activeBrandName }: PdfExifPosterStud
                       max={140}
                       value={selectedLayer.fontSize}
                       onChange={(e) => updateSelectedLayer({ fontSize: Number(e.target.value) })}
-                      className="w-full accent-[#0D4F09]"
+                      className="w-full studio-slider"
                     />
                   </div>
                 )}
@@ -1078,7 +1078,7 @@ export function PdfExifPosterStudio({ logo, activeBrandName }: PdfExifPosterStud
                     onChange={(e) =>
                       updateSelectedLayer({ scale: Number(e.target.value) / 100 })
                     }
-                    className="w-full accent-[#0D4F09]"
+                    className="w-full studio-slider"
                   />
                 </div>
 
@@ -1097,7 +1097,7 @@ export function PdfExifPosterStudio({ logo, activeBrandName }: PdfExifPosterStud
                     onChange={(e) =>
                       updateSelectedLayer({ rotationDeg: Number(e.target.value) })
                     }
-                    className="w-full accent-[#0D4F09]"
+                    className="w-full studio-slider"
                   />
                 </div>
 
@@ -1159,7 +1159,7 @@ export function PdfExifPosterStudio({ logo, activeBrandName }: PdfExifPosterStud
               <div className="text-[11px] font-bold uppercase tracking-wider text-[#5E665E]">
                 Các lớp hiện có ({layers.length})
               </div>
-              <div className="max-h-[130px] overflow-y-auto space-y-1 pr-0.5">
+              <div className="max-h-[130px] overflow-y-auto studio-scroll space-y-1 pr-0.5">
                 {layers.map((l) => (
                   <button
                     key={l.id}
