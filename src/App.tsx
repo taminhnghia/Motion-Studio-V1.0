@@ -79,8 +79,9 @@ import {
 } from "./components/ToolkitCommandHub";
 import type { ToolkitTabId } from "./lib/toolkitCatalog";
 import { exportProjectSnapshotJson, parseProjectSnapshotFile } from "./lib/projectFile";
+import { recordToolUsage, type IndustryKitProfile } from "./lib/industryGrowthEngine";
 
-// Lazy-loaded workspaces & 21 toolkit studios (splits initial 5MB bundle into fast on-demand chunks)
+// Lazy-loaded workspaces & 34 toolkit studios (splits initial bundle into fast on-demand chunks)
 const MapsLocationFinder = lazy(() =>
   import("./components/MapsLocationFinder").then((m) => ({ default: m.MapsLocationFinder }))
 );
@@ -184,6 +185,56 @@ const SocialProofDepthStudio = lazy(() =>
     default: m.SocialProofDepthStudio,
   }))
 );
+const MallLiquifyAdsStudio = lazy(() =>
+  import("./components/MallLiquifyAdsStudio").then((m) => ({
+    default: m.MallLiquifyAdsStudio,
+  }))
+);
+const LiveCompareSocialStudio = lazy(() =>
+  import("./components/LiveCompareSocialStudio").then((m) => ({
+    default: m.LiveCompareSocialStudio,
+  }))
+);
+const CatalogBillSealStudio = lazy(() =>
+  import("./components/CatalogBillSealStudio").then((m) => ({
+    default: m.CatalogBillSealStudio,
+  }))
+);
+const PackagingMockupStudio = lazy(() =>
+  import("./components/PackagingMockupStudio").then((m) => ({
+    default: m.PackagingMockupStudio,
+  }))
+);
+const CampaignAutopilotStudio = lazy(() =>
+  import("./components/CampaignAutopilotStudio").then((m) => ({
+    default: m.CampaignAutopilotStudio,
+  }))
+);
+const ProCanvasComposerStudio = lazy(() =>
+  import("./components/ProCanvasComposerStudio").then((m) => ({
+    default: m.ProCanvasComposerStudio,
+  }))
+);
+const AuditHeatmapGuardStudio = lazy(() =>
+  import("./components/AuditHeatmapGuardStudio").then((m) => ({
+    default: m.AuditHeatmapGuardStudio,
+  }))
+);
+const BulkExcelTablesStudio = lazy(() =>
+  import("./components/BulkExcelTablesStudio").then((m) => ({
+    default: m.BulkExcelTablesStudio,
+  }))
+);
+const LiveMotionRealspaceStudio = lazy(() =>
+  import("./components/LiveMotionRealspaceStudio").then((m) => ({
+    default: m.LiveMotionRealspaceStudio,
+  }))
+);
+const IndustryGrowthStudio = lazy(() =>
+  import("./components/IndustryGrowthStudio").then((m) => ({
+    default: m.IndustryGrowthStudio,
+  }))
+);
 
 function StudioChunkFallback() {
   return (
@@ -281,28 +332,30 @@ export default function App() {
     return () => unsubAuth();
   }, []);
 
+  const userId = user?.uid ?? null;
+
   useEffect(() => {
-    if (!user) return;
+    if (!userId) return;
     const unsubBrands = subscribeCloudBrands(
-      user.uid,
+      userId,
       (cloudBrands) => setBrands(cloudBrands),
       (msg) => setAuthError(msg)
     );
-    const unsubAgency = subscribeCloudAgencySettings(user.uid, (cloudAgency) => {
+    const unsubAgency = subscribeCloudAgencySettings(userId, (cloudAgency) => {
       setAgency(cloudAgency);
     });
     return () => {
       unsubBrands();
       unsubAgency();
     };
-  }, [user]);
+  }, [userId]);
 
   const handleChangeLang = useCallback((nextLang: AppLang) => {
     setLang(nextLang);
     saveLang(nextLang);
   }, []);
 
-  // Global ⌘K / Ctrl+K shortcut to jump instantly to any of 25 studios
+  // Global ⌘K / Ctrl+K shortcut to jump instantly to any of 33 studios
   useEffect(() => {
     const onGlobalKeyDown = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
@@ -314,24 +367,39 @@ export default function App() {
     return () => window.removeEventListener("keydown", onGlobalKeyDown);
   }, []);
 
-  const handleCommandJump = useCallback((target: CommandJumpTarget) => {
-    if (target.kind === "view") {
-      setDesktopView(target.view);
-      setToolkitHubOpen(false);
-      if (target.view === "studio") setMobileSection("presets");
-      else if (target.view === "maps") setMobileSection("maps");
-      else {
-        setMobileSection("suite");
-        setMobileSuiteTool(target.view);
-      }
-      return;
-    }
+  const openToolkitStudio = useCallback((id: ToolkitTabId) => {
+    recordToolUsage(id);
     setDesktopView("toolkit");
-    setToolkitTab(target.tab);
+    setToolkitTab(id);
     setMobileSection("suite");
-    setMobileSuiteTool(target.tab);
+    setMobileSuiteTool(id);
     setToolkitHubOpen(false);
   }, []);
+
+  const handleApplyIndustryKit = useCallback((kit: IndustryKitProfile) => {
+    setConfig((prev) => ({
+      ...prev,
+      ...kit.motionPatch,
+    }));
+  }, []);
+
+  const handleCommandJump = useCallback(
+    (target: CommandJumpTarget) => {
+      if (target.kind === "view") {
+        setDesktopView(target.view);
+        setToolkitHubOpen(false);
+        if (target.view === "studio") setMobileSection("presets");
+        else if (target.view === "maps") setMobileSection("maps");
+        else {
+          setMobileSection("suite");
+          setMobileSuiteTool(target.view);
+        }
+        return;
+      }
+      openToolkitStudio(target.tab);
+    },
+    [openToolkitStudio]
+  );
 
   const handleSignInGoogle = useCallback(async () => {
     setAuthBusy(true);
@@ -1385,7 +1453,7 @@ export default function App() {
               type="button"
               onClick={() => setCommandPaletteOpen(true)}
               className="inline-flex items-center gap-1.5 px-2 sm:px-2.5 min-h-[34px] text-xs font-medium text-[#4F574F] bg-white hover:bg-[#EFF2EE] hover:text-[#141714] border border-[#DCE1DA] rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-              title="Tìm nhanh bất kỳ công cụ nào trong 25 xưởng (⌘K / Ctrl+K)"
+              title="Tìm nhanh bất kỳ công cụ nào trong 34 xưởng (⌘K / Ctrl+K)"
             >
               <Search className="w-3.5 h-3.5 text-[#0D4F09]" />
               <kbd className="hidden xl:inline text-[10px] font-mono text-[#6E766E]">⌘K</kbd>
@@ -1582,7 +1650,7 @@ export default function App() {
                         : "text-[#4F574F] hover:text-[#141714]"
                     }`}
                   >
-                    {lang === "en" ? "Toolkit (24)" : "Kho công cụ (24)"}
+                    {lang === "en" ? "Toolkit (34)" : "Kho công cụ (34)"}
                   </button>
                   <button
                     type="button"
@@ -1630,12 +1698,7 @@ export default function App() {
                   activeTab={toolkitTab}
                   showHubGrid={toolkitHubOpen}
                   lang={lang}
-                  onSelectTool={(id) => {
-                    setToolkitTab(id);
-                    setMobileSuiteTool(id);
-                    setDesktopView("toolkit");
-                    setToolkitHubOpen(false);
-                  }}
+                  onSelectTool={openToolkitStudio}
                   onToggleHubGrid={() => setToolkitHubOpen((v) => !v)}
                   onOpenCommandPalette={() => setCommandPaletteOpen(true)}
                 />
@@ -1649,11 +1712,7 @@ export default function App() {
                   activeTab={toolkitTab}
                   showHubGrid={toolkitHubOpen}
                   lang={lang}
-                  onSelectTool={(id) => {
-                    setToolkitTab(id);
-                    setMobileSuiteTool(id);
-                    setToolkitHubOpen(false);
-                  }}
+                  onSelectTool={openToolkitStudio}
                   onToggleHubGrid={() => setToolkitHubOpen((v) => !v)}
                   onOpenCommandPalette={() => setCommandPaletteOpen(true)}
                 />
@@ -1695,7 +1754,7 @@ export default function App() {
               </div>
             )}
 
-            {/* All 21 Tools Visual Directory Hub */}
+            {/* All 33 Tools Visual Directory Hub */}
             {toolkitHubOpen &&
               (desktopView === "toolkit" ||
                 (mobileSection === "suite" &&
@@ -1713,12 +1772,8 @@ export default function App() {
                   <ToolkitHubDirectory
                     activeTab={toolkitTab}
                     lang={lang}
-                    onSelectTool={(id) => {
-                      setToolkitTab(id);
-                      setMobileSuiteTool(id);
-                      setDesktopView("toolkit");
-                      setToolkitHubOpen(false);
-                    }}
+                    onSelectTool={openToolkitStudio}
+                    onApplyIndustryKit={handleApplyIndustryKit}
                   />
                 </div>
               )}
@@ -2177,6 +2232,203 @@ export default function App() {
                 } ${desktopView === "toolkit" && toolkitTab === "embed" ? "lg:flex" : "lg:hidden"}`}
               >
                 <WebEmbedStudio logo={segmentedLogo} config={config} />
+              </div>
+            )}
+
+            {((desktopView === "toolkit" && toolkitTab === "mall-liquify-ads") ||
+              (mobileSection === "suite" && mobileSuiteTool === "mall-liquify-ads")) && (
+              <div
+                className={`flex-1 lg:min-h-0 flex-col ${
+                  mobileSection === "suite" && mobileSuiteTool === "mall-liquify-ads"
+                    ? "flex"
+                    : "hidden"
+                } ${
+                  desktopView === "toolkit" && toolkitTab === "mall-liquify-ads"
+                    ? "lg:flex"
+                    : "lg:hidden"
+                }`}
+              >
+                <MallLiquifyAdsStudio />
+              </div>
+            )}
+
+            {((desktopView === "toolkit" && toolkitTab === "live-compare-social") ||
+              (mobileSection === "suite" && mobileSuiteTool === "live-compare-social")) && (
+              <div
+                className={`flex-1 lg:min-h-0 flex-col ${
+                  mobileSection === "suite" && mobileSuiteTool === "live-compare-social"
+                    ? "flex"
+                    : "hidden"
+                } ${
+                  desktopView === "toolkit" && toolkitTab === "live-compare-social"
+                    ? "lg:flex"
+                    : "lg:hidden"
+                }`}
+              >
+                <LiveCompareSocialStudio
+                  logo={segmentedLogo}
+                  activeBrandName={activeBrand?.brandName}
+                />
+              </div>
+            )}
+
+            {((desktopView === "toolkit" && toolkitTab === "catalog-bill-seal") ||
+              (mobileSection === "suite" && mobileSuiteTool === "catalog-bill-seal")) && (
+              <div
+                className={`flex-1 lg:min-h-0 flex-col ${
+                  mobileSection === "suite" && mobileSuiteTool === "catalog-bill-seal"
+                    ? "flex"
+                    : "hidden"
+                } ${
+                  desktopView === "toolkit" && toolkitTab === "catalog-bill-seal"
+                    ? "lg:flex"
+                    : "lg:hidden"
+                }`}
+              >
+                <CatalogBillSealStudio
+                  logo={segmentedLogo}
+                  activeBrandName={activeBrand?.brandName}
+                />
+              </div>
+            )}
+
+            {((desktopView === "toolkit" && toolkitTab === "packaging-mockup-3d") ||
+              (mobileSection === "suite" && mobileSuiteTool === "packaging-mockup-3d")) && (
+              <div
+                className={`flex-1 lg:min-h-0 flex-col ${
+                  mobileSection === "suite" && mobileSuiteTool === "packaging-mockup-3d"
+                    ? "flex"
+                    : "hidden"
+                } ${
+                  desktopView === "toolkit" && toolkitTab === "packaging-mockup-3d"
+                    ? "lg:flex"
+                    : "lg:hidden"
+                }`}
+              >
+                <PackagingMockupStudio
+                  logo={segmentedLogo}
+                  activeBrandName={activeBrand?.brandName}
+                  activeTagline={activeBrand?.tagline}
+                />
+              </div>
+            )}
+
+            {((desktopView === "toolkit" && toolkitTab === "campaign-autopilot") ||
+              (mobileSection === "suite" && mobileSuiteTool === "campaign-autopilot")) && (
+              <div
+                className={`flex-1 lg:min-h-0 flex-col ${
+                  mobileSection === "suite" && mobileSuiteTool === "campaign-autopilot"
+                    ? "flex"
+                    : "hidden"
+                } ${
+                  desktopView === "toolkit" && toolkitTab === "campaign-autopilot"
+                    ? "lg:flex"
+                    : "lg:hidden"
+                }`}
+              >
+                <CampaignAutopilotStudio
+                  logo={segmentedLogo}
+                  activeBrandName={activeBrand?.brandName}
+                />
+              </div>
+            )}
+
+            {((desktopView === "toolkit" && toolkitTab === "pro-canvas-composer") ||
+              (mobileSection === "suite" && mobileSuiteTool === "pro-canvas-composer")) && (
+              <div
+                className={`flex-1 lg:min-h-0 flex-col ${
+                  mobileSection === "suite" && mobileSuiteTool === "pro-canvas-composer"
+                    ? "flex"
+                    : "hidden"
+                } ${
+                  desktopView === "toolkit" && toolkitTab === "pro-canvas-composer"
+                    ? "lg:flex"
+                    : "lg:hidden"
+                }`}
+              >
+                <ProCanvasComposerStudio
+                  logo={segmentedLogo}
+                  activeBrandName={activeBrand?.brandName}
+                />
+              </div>
+            )}
+
+            {((desktopView === "toolkit" && toolkitTab === "audit-heatmap-guard") ||
+              (mobileSection === "suite" && mobileSuiteTool === "audit-heatmap-guard")) && (
+              <div
+                className={`flex-1 lg:min-h-0 flex-col ${
+                  mobileSection === "suite" && mobileSuiteTool === "audit-heatmap-guard"
+                    ? "flex"
+                    : "hidden"
+                } ${
+                  desktopView === "toolkit" && toolkitTab === "audit-heatmap-guard"
+                    ? "lg:flex"
+                    : "lg:hidden"
+                }`}
+              >
+                <AuditHeatmapGuardStudio activeBrandName={activeBrand?.brandName} />
+              </div>
+            )}
+
+            {((desktopView === "toolkit" && toolkitTab === "bulk-excel-tables") ||
+              (mobileSection === "suite" && mobileSuiteTool === "bulk-excel-tables")) && (
+              <div
+                className={`flex-1 lg:min-h-0 flex-col ${
+                  mobileSection === "suite" && mobileSuiteTool === "bulk-excel-tables"
+                    ? "flex"
+                    : "hidden"
+                } ${
+                  desktopView === "toolkit" && toolkitTab === "bulk-excel-tables"
+                    ? "lg:flex"
+                    : "lg:hidden"
+                }`}
+              >
+                <BulkExcelTablesStudio
+                  logo={segmentedLogo}
+                  activeBrandName={activeBrand?.brandName}
+                />
+              </div>
+            )}
+
+            {((desktopView === "toolkit" && toolkitTab === "live-motion-realspace") ||
+              (mobileSection === "suite" && mobileSuiteTool === "live-motion-realspace")) && (
+              <div
+                className={`flex-1 lg:min-h-0 flex-col ${
+                  mobileSection === "suite" && mobileSuiteTool === "live-motion-realspace"
+                    ? "flex"
+                    : "hidden"
+                } ${
+                  desktopView === "toolkit" && toolkitTab === "live-motion-realspace"
+                    ? "lg:flex"
+                    : "lg:hidden"
+                }`}
+              >
+                <LiveMotionRealspaceStudio
+                  logo={segmentedLogo}
+                  activeBrandName={activeBrand?.brandName}
+                />
+              </div>
+            )}
+
+            {((desktopView === "toolkit" && toolkitTab === "industry-growth-hub") ||
+              (mobileSection === "suite" && mobileSuiteTool === "industry-growth-hub")) && (
+              <div
+                className={`flex-1 lg:min-h-0 flex-col ${
+                  mobileSection === "suite" && mobileSuiteTool === "industry-growth-hub"
+                    ? "flex"
+                    : "hidden"
+                } ${
+                  desktopView === "toolkit" && toolkitTab === "industry-growth-hub"
+                    ? "lg:flex"
+                    : "lg:hidden"
+                }`}
+              >
+                <IndustryGrowthStudio
+                  activeBrandName={activeBrand?.brandName}
+                  activeHotline={activeBrand?.hotline || agency.agencyHotline}
+                  onApplyIndustryKit={handleApplyIndustryKit}
+                  onJumpToTool={openToolkitStudio}
+                />
               </div>
             )}
               </>

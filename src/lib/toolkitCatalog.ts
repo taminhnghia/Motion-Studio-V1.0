@@ -26,7 +26,17 @@ export type ToolkitTabId =
   | "embed"
   | "menu-label-print"
   | "shop-batch-fb"
-  | "social-proof-depth";
+  | "social-proof-depth"
+  | "mall-liquify-ads"
+  | "live-compare-social"
+  | "catalog-bill-seal"
+  | "packaging-mockup-3d"
+  | "campaign-autopilot"
+  | "pro-canvas-composer"
+  | "audit-heatmap-guard"
+  | "bulk-excel-tables"
+  | "live-motion-realspace"
+  | "industry-growth-hub";
 
 export interface ToolkitCategoryMeta {
   id: ToolkitCategoryId;
@@ -78,7 +88,34 @@ export const TOOLKIT_CATEGORIES: ToolkitCategoryMeta[] = [
 ];
 
 export const TOOLKIT_CATALOG: ToolkitItemMeta[] = [
-  // 1. Xử lý ảnh Pro (6)
+  // 1. Xử lý ảnh Pro (9)
+  {
+    id: "audit-heatmap-guard",
+    category: "photo-pro",
+    labelVi: "Khám Ảnh Sàn, Nhiệt & Chống Trộm",
+    labelEn: "Photo Audit, Heatmap & Guard",
+    shortDescVi: "Bác sĩ chấm điểm & tự chữa ảnh 1 chạm, Bản đồ nhiệt mắt khách Shopee/GrabFood & Thủy vân tàng hình chống trộm",
+    shortDescEn: "5-metric pixel photo doctor + 1-click fix, marketplace eye-attention heatmap & invisible forensic watermark",
+    keywords: "kham anh san cham diem tu chua 1 cham ban do nhiet heatmap shopee grabfood thuy van tang hinh chong trom an cap anh steganography",
+  },
+  {
+    id: "pro-canvas-composer",
+    category: "photo-pro",
+    labelVi: "Thiết Kế Tự Do Pro (Nhiều Lớp)",
+    labelEn: "Pro Multi-Layer Canvas",
+    shortDescVi: "Kéo thả nhiều lớp kiểu Canva/Photoshop: xoay, căn giữa nam châm, tem sale, ảnh SP, mã QR & xuất HD",
+    shortDescEn: "Interactive multi-layer drag/resize/rotate canvas editor with snap guides, badges, QR & HD export",
+    keywords: "canva figma photoshop thiet ke tu do nhieu lop layer keo tha xoay poster banner tuyen dung khai truong",
+  },
+  {
+    id: "mall-liquify-ads",
+    category: "photo-pro",
+    labelVi: "Chuẩn Mall, Liquify & Ads",
+    labelEn: "Mall Batch, Liquify & Ads",
+    shortDescVi: "Căn đều loạt ảnh shop 1:1 chuẩn Mall, bút nắn form/mịn da Spa & Color Splash + Cứu ngược sáng HDR",
+    shortDescEn: "Batch auto-center Mall white-BG ZIP, interactive Liquify/Skin Smooth & HDR Color Splash",
+    keywords: "mall chuan hoa hang loat can giua shopee liquify nan dang min da spa hdr nguoc sang color splash zoom burst ads",
+  },
   {
     id: "pro-photo-lab",
     category: "photo-pro",
@@ -134,7 +171,25 @@ export const TOOLKIT_CATALOG: ToolkitItemMeta[] = [
     keywords: "watermark dong dau ban quyen zip",
   },
 
-  // 2. Video & MXH (6)
+  // 2. Video & MXH (8)
+  {
+    id: "live-motion-realspace",
+    category: "video-social",
+    labelVi: "Ảnh Động Khói 3D & Ướm Quán 4 Góc",
+    labelEn: "Live Steam 3D & 4-Corner Space",
+    shortDescVi: "Thổi khói nóng / lấp lánh / hạt vàng 2.5D xuất Video WebM & Ướm biển hiệu/poster lên ảnh quán thật phối cảnh 4 góc",
+    shortDescEn: "Turn static dish/product photos into 2.5D steam/sparkle WebM video & warp signs/posters onto real shop photos",
+    keywords: "anh dong khoi boc 3d parallax video webm lap lanh hat vang uom bien hieu poster menu len anh quan that phoi canh 4 goc perspective",
+  },
+  {
+    id: "live-compare-social",
+    category: "video-social",
+    labelVi: "Livestream, So Sánh & Bài Đăng",
+    labelEn: "Livestream, Compare & Pack",
+    shortDescVi: "Khung Livestream 9:16 trong suốt PNG, thẻ So sánh giá Combo & mẫu bài đăng Giờ mở cửa/Mini-Game",
+    shortDescEn: "Transparent 9:16 TikTok/FB Live overlay PNG, price comparison cards & daily social templates",
+    keywords: "livestream khung live 9:16 trong suot tiktok obs so sanh gia combo gio mo cua het mon ship 2h minigame",
+  },
   {
     id: "shop-batch-fb",
     category: "video-social",
@@ -190,7 +245,43 @@ export const TOOLKIT_CATALOG: ToolkitItemMeta[] = [
     keywords: "sticker 512 zalo telegram vien trang",
   },
 
-  // 3. Bán hàng & In ấn (6)
+  // 3. Bán hàng & In ấn (10)
+  {
+    id: "industry-growth-hub",
+    category: "commerce-print",
+    labelVi: "Mẫu 6 Ngành & Lịch 30 Ngày",
+    labelEn: "6-Industry Kits & 30-Day Plan",
+    shortDescVi: "Đổi gu 6 ngành hot 1 chạm (Cà phê, Trà sữa, Quán ăn, Spa, Thời trang, Mỹ phẩm), Lịch đăng bài 30 ngày & Top xưởng dùng nhiều",
+    shortDescEn: "1-click 6 hot-industry brand kits, 30-day sales content calendar with captions & top used studio insights",
+    keywords: "bo mau 6 nganh ca phe tra sua quan an spa nail thoi trang my pham lich dang bai 30 ngay ke hoach marketing caption top xuong dung nhieu",
+  },
+  {
+    id: "bulk-excel-tables",
+    category: "commerce-print",
+    labelVi: "Hàng Loạt Excel & QR Bàn 01→50",
+    labelEn: "Bulk Excel & Table QR 01→50",
+    shortDescVi: "Dán bảng Excel tạo 100 tem giá/thẻ sale/thiệp VIP & Xuất loạt Standee QR đặt món Bàn 01→60 ra ZIP / PDF A4",
+    shortDescEn: "Paste Excel rows to batch-generate 100 price tags/promo cards/VIP invites & serialized Table 01→60 QR standees",
+    keywords: "hang loat excel csv dan bang tem gia ke the sale thiep moi vip qr ban 01 50 dat mon standee a4 pdf zip",
+  },
+  {
+    id: "campaign-autopilot",
+    category: "commerce-print",
+    labelVi: "Chiến Dịch 1 Chạm (8 Ấn Phẩm)",
+    labelEn: "1-Click 8-Asset Campaign",
+    shortDescVi: "Nhập ưu đãi 1 lần → Tự xuất trọn bộ 7 định dạng ảnh (1:1, Story, Bìa, Voucher, Standee, Live, Tem) + Caption ZIP",
+    shortDescEn: "Enter offer once to generate 7 synced visual assets + ready sales copy in one ZIP",
+    keywords: "chien dich 1 cham autopilot khai truong flash sale tron bo 8 an pham caption story standee voucher zip",
+  },
+  {
+    id: "catalog-bill-seal",
+    category: "commerce-print",
+    labelVi: "Catalog PDF, Bill Zalo & Niêm Phong",
+    labelEn: "Catalog PDF, Bill & Seals",
+    shortDescVi: "Dàn trang Catalog PDF báo giá nhiều ảnh, Ảnh Bill xác nhận đơn có QR & Tem niêm phong/Bảo hành A4",
+    shortDescEn: "Multi-page PDF product catalog, Zalo order mini-invoice with QR & 300 DPI tamper seals/warranty",
+    keywords: "catalog lookbook bao gia pdf zalo bill hoa don xac nhan don hang tem niem phong chong khui phieu bao hanh a4",
+  },
   {
     id: "menu-label-print",
     category: "commerce-print",
@@ -246,7 +337,16 @@ export const TOOLKIT_CATALOG: ToolkitItemMeta[] = [
     keywords: "poster standee wifi qr khai truong",
   },
 
-  // 4. Thương hiệu & Web (6)
+  // 4. Thương hiệu & Web (7)
+  {
+    id: "packaging-mockup-3d",
+    category: "brand-web",
+    labelVi: "Mockup Bao Bì & Quán 3D",
+    labelEn: "3D Packaging Mockups",
+    shortDescVi: "Ghép logo 3D lên Ly đá, Túi giấy Kraft, Hộp carton, Tạp dề, Biển LED & Ly sứ — Tải trọn bộ 6 ảnh ZIP",
+    shortDescEn: "Automatic 3D logo mockups on iced cup, kraft bag, shipping box, apron, LED sign & mug ZIP",
+    keywords: "mockup 3d bao bi ly tra sua ca phe tui giay kraft hop carton tap de dong phuc bien hieu den led ly su placeit",
+  },
   {
     id: "social-proof-depth",
     category: "brand-web",

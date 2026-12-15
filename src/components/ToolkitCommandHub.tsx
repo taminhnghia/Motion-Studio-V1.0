@@ -24,6 +24,14 @@ import {
   type ToolkitCategoryId,
   type ToolkitTabId,
 } from "../lib/toolkitCatalog";
+import {
+  INDUSTRY_KITS,
+  loadActiveIndustryKitId,
+  loadTopUsedTools,
+  saveActiveIndustryKitId,
+  type IndustryKitId,
+  type IndustryKitProfile,
+} from "../lib/industryGrowthEngine";
 
 const CATEGORY_ICONS: Record<ToolkitCategoryId, typeof Camera> = {
   "photo-pro": Camera,
@@ -157,20 +165,133 @@ export function ToolkitCategoryBar({
 }
 
 /* ============================================================================
- * 2. CLEAN STUDIO DIRECTORY HUB (ALL 21 TOOLS GROUPED BY 4 CATEGORIES)
+ * 2. CLEAN STUDIO DIRECTORY HUB (ALL 34 TOOLS GROUPED BY 4 CATEGORIES)
  * ============================================================================ */
 
 interface ToolkitHubDirectoryProps {
   activeTab: ToolkitTabId;
   lang: AppLang;
   onSelectTool: (id: ToolkitTabId) => void;
+  onApplyIndustryKit?: (kit: IndustryKitProfile) => void;
+}
+
+type IndustryWorkflowId = "all" | "fnb" | "ecom" | "spa-fashion";
+
+const FAVORITES_STORAGE_KEY = "roar_studio_pinned_tools_v1";
+
+const INDUSTRY_WORKFLOWS: Array<{
+  id: IndustryWorkflowId;
+  labelVi: string;
+  labelEn: string;
+  tools: ToolkitTabId[];
+}> = [
+  { id: "all", labelVi: "Tất cả ngành", labelEn: "All Industries", tools: [] },
+  {
+    id: "fnb",
+    labelVi: "Quán Cà Phê · Trà Sữa · F&B",
+    labelEn: "Café · Milk Tea · F&B",
+    tools: [
+      "bulk-excel-tables",
+      "live-motion-realspace",
+      "audit-heatmap-guard",
+      "campaign-autopilot",
+      "menu-label-print",
+      "packaging-mockup-3d",
+      "vietqr",
+      "pro-canvas-composer",
+    ],
+  },
+  {
+    id: "ecom",
+    labelVi: "Shop Shopee · TikTok · Bán sỉ",
+    labelEn: "Shopee · TikTok · Wholesale",
+    tools: [
+      "audit-heatmap-guard",
+      "bulk-excel-tables",
+      "live-motion-realspace",
+      "campaign-autopilot",
+      "mall-liquify-ads",
+      "live-compare-social",
+      "catalog-bill-seal",
+      "product-photo",
+    ],
+  },
+  {
+    id: "spa-fashion",
+    labelVi: "Spa · Nail · Salon · Thời trang",
+    labelEn: "Spa · Nail · Fashion",
+    tools: [
+      "live-motion-realspace",
+      "audit-heatmap-guard",
+      "bulk-excel-tables",
+      "pro-canvas-composer",
+      "mall-liquify-ads",
+      "social-proof-depth",
+      "menu-label-print",
+      "reel-maker",
+    ],
+  },
+];
+
+function loadPinnedTools(): ToolkitTabId[] {
+  try {
+    const raw = localStorage.getItem(FAVORITES_STORAGE_KEY);
+    if (!raw) {
+      return [
+        "audit-heatmap-guard",
+        "bulk-excel-tables",
+        "live-motion-realspace",
+        "campaign-autopilot",
+        "pro-canvas-composer",
+      ];
+    }
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? (parsed as ToolkitTabId[]) : [];
+  } catch {
+    return ["audit-heatmap-guard", "bulk-excel-tables", "live-motion-realspace"];
+  }
 }
 
 export function ToolkitHubDirectory({
   activeTab,
   lang,
   onSelectTool,
+  onApplyIndustryKit,
 }: ToolkitHubDirectoryProps) {
+  const [industry, setIndustry] = useState<IndustryWorkflowId>("all");
+  const [activeKitId, setActiveKitId] = useState<IndustryKitId>(() => loadActiveIndustryKitId());
+  const [kitAppliedNotice, setKitAppliedNotice] = useState("");
+  const [pinnedIds, setPinnedIds] = useState<ToolkitTabId[]>(() => loadPinnedTools());
+  const topUsed = useMemo(() => loadTopUsedTools(5), []);
+
+  const handleQuickApplyKit = (kit: IndustryKitProfile) => {
+    setActiveKitId(kit.id);
+    saveActiveIndustryKitId(kit.id);
+    onApplyIndustryKit?.(kit);
+    setKitAppliedNotice(
+      lang === "en" ? `Applied "${kit.nameEn}" kit` : `Đã áp dụng gu "${kit.nameVi}"`
+    );
+    window.setTimeout(() => setKitAppliedNotice(""), 2400);
+  };
+
+  const togglePin = (id: ToolkitTabId) => {
+    setPinnedIds((prev) => {
+      const next = prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id].slice(0, 8);
+      try {
+        localStorage.setItem(FAVORITES_STORAGE_KEY, JSON.stringify(next));
+      } catch {
+        // Ignore storage quota errors
+      }
+      return next;
+    });
+  };
+
+  const activeWorkflow = INDUSTRY_WORKFLOWS.find((w) => w.id === industry) ?? INDUSTRY_WORKFLOWS[0];
+  const pinnedTools = useMemo(
+    () => pinnedIds.map((id) => TOOLKIT_CATALOG.find((t) => t.id === id)).filter(Boolean),
+    [pinnedIds]
+  );
+
   return (
     <div className="flex-1 lg:min-h-0 bg-white border border-[#E3E6E1] rounded-2xl p-4 sm:p-6 overflow-y-auto studio-scroll">
       <div className="max-w-5xl mx-auto space-y-6">
@@ -194,6 +315,271 @@ export function ToolkitHubDirectory({
           </span>
         </div>
 
+        {/* Flagship Spotlight: 2 Breakthrough Engines */}
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+          <button
+            type="button"
+            onClick={() => onSelectTool("campaign-autopilot")}
+            className="text-left p-4 rounded-2xl bg-[#0D4F09] text-white hover:bg-[#0b4308] transition-colors cursor-pointer flex items-center justify-between gap-3"
+          >
+            <div className="min-w-0">
+              <div className="text-[11px] font-semibold text-white/75">
+                {lang === "en" ? "Flagship Autopilot · 1 Form → 8 Assets" : "Vượt trội · Nhập 1 lần ra 8 ấn phẩm"}
+              </div>
+              <div className="text-[15px] font-bold mt-0.5">
+                {lang === "en" ? "1-Click Campaign Autopilot" : "Nhà Máy Chiến Dịch 1 Chạm"}
+              </div>
+              <div className="text-xs text-white/85 mt-1 leading-relaxed">
+                {lang === "en"
+                  ? "Generate 1:1, 9:16 Story, 16:9 Cover, QR Voucher, A4 Standee, Live Frame, Cup Sticker & Sales Copy ZIP."
+                  : "Tự động xuất đồng bộ 1:1, Story 9:16, Bìa 16:9, Voucher QR, Standee A4, Khung Live, Tem Ly + Caption bán hàng."}
+              </div>
+            </div>
+            <ArrowRight className="w-5 h-5 shrink-0 text-white/90" />
+          </button>
+
+          <button
+            type="button"
+            onClick={() => onSelectTool("pro-canvas-composer")}
+            className="text-left p-4 rounded-2xl bg-[#141714] text-white hover:bg-[#222822] transition-colors cursor-pointer flex items-center justify-between gap-3"
+          >
+            <div className="min-w-0">
+              <div className="text-[11px] font-semibold text-white/75">
+                {lang === "en" ? "Flagship Studio · Multi-Layer Editor" : "Vượt trội · Thiết kế tự do kiểu Canva"}
+              </div>
+              <div className="text-[15px] font-bold mt-0.5">
+                {lang === "en" ? "Pro Multi-Layer Canvas Editor" : "Thiết Kế Tự Do Pro (Nhiều Lớp)"}
+              </div>
+              <div className="text-xs text-white/85 mt-1 leading-relaxed">
+                {lang === "en"
+                  ? "Drag, resize, rotate layers with magnetic center snap, starburst badges, live QR, logo & HD export."
+                  : "Kéo thả trực tiếp, phóng to, xoay góc, hút giữa nam châm, tem Sale ngôi sao, mã QR động & xuất ảnh HD."}
+              </div>
+            </div>
+            <ArrowRight className="w-5 h-5 shrink-0 text-white/90" />
+          </button>
+        </div>
+
+        {/* 3 Breakthrough Exclusive Super Studios */}
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+          {(
+            [
+              {
+                id: "audit-heatmap-guard" as ToolkitTabId,
+                kickerVi: "Độc quyền · Kiểm định ảnh bán hàng",
+                kickerEn: "Exclusive · Commerce QA",
+                titleVi: "Khám Ảnh Sàn, Nhiệt & Chống Trộm",
+                titleEn: "Photo Doctor, Heatmap & Guard",
+                descVi: "Tự chữa ảnh 1 chạm, bản đồ nhiệt Shopee/GrabFood & thủy vân tàng hình.",
+                descEn: "1-click photo fix, attention heatmap & invisible copyright watermark.",
+              },
+              {
+                id: "bulk-excel-tables" as ToolkitTabId,
+                kickerVi: "Độc quyền · Sản xuất hàng loạt",
+                kickerEn: "Exclusive · Bulk Factory",
+                titleVi: "Hàng Loạt Excel & QR Bàn 01→50",
+                titleEn: "Bulk Excel & Table QR 01→50",
+                descVi: "Dán bảng Excel xuất 100 tem/thiệp VIP & tự sinh 60 Standee QR số bàn.",
+                descEn: "Paste Excel for 100 tags/invites & serialized Table 01→60 QR standees.",
+              },
+              {
+                id: "live-motion-realspace" as ToolkitTabId,
+                kickerVi: "Độc quyền · Không gian & Video 2.5D",
+                kickerEn: "Exclusive · Motion & Real-Space",
+                titleVi: "Ảnh Động Khói 3D & Ướm Quán 4 Góc",
+                titleEn: "Live Steam 3D & 4-Corner Space",
+                descVi: "Thổi khói nóng / lấp lánh xuất Video WebM & ướm biển hiệu lên tường quán thật.",
+                descEn: "2.5D steam/sparkle WebM video & 4-corner perspective shop sign preview.",
+              },
+            ] as const
+          ).map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => onSelectTool(item.id)}
+              className="text-left p-3.5 rounded-2xl bg-[#FAFBF9] border border-[#DCE1DA] hover:border-[#0D4F09] hover:bg-[#ECF5EB]/45 transition-colors cursor-pointer flex items-start justify-between gap-2.5 group"
+            >
+              <div className="min-w-0">
+                <div className="text-[10.5px] font-semibold text-[#0D4F09]">
+                  {lang === "en" ? item.kickerEn : item.kickerVi}
+                </div>
+                <div className="text-[13px] font-bold text-[#141714] group-hover:text-[#0D4F09] mt-0.5">
+                  {lang === "en" ? item.titleEn : item.titleVi}
+                </div>
+                <div className="text-[11.5px] text-[#5E665E] mt-1 leading-relaxed">
+                  {lang === "en" ? item.descEn : item.descVi}
+                </div>
+              </div>
+              <ArrowRight className="w-4 h-4 shrink-0 text-[#8A948A] group-hover:text-[#0D4F09] mt-1" />
+            </button>
+          ))}
+        </div>
+
+        {/* Industry Workflow Switcher + Pinned Daily Favorites */}
+        <div className="space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-1 p-1 bg-[#F2F4F0] rounded-xl overflow-x-auto no-scrollbar">
+              {INDUSTRY_WORKFLOWS.map((wf) => (
+                <button
+                  key={wf.id}
+                  type="button"
+                  onClick={() => setIndustry(wf.id)}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer ${
+                    industry === wf.id
+                      ? "bg-white text-[#0D4F09] shadow-xs"
+                      : "text-[#586058] hover:text-[#141714]"
+                  }`}
+                >
+                  {lang === "en" ? wf.labelEn : wf.labelVi}
+                </button>
+              ))}
+            </div>
+            <span className="text-[11.5px] text-[#6A736A]">
+              {lang === "en"
+                ? "Click ★ on any tool to pin for quick access"
+                : "Bấm ★ để ghim công cụ quán dùng hằng ngày"}
+            </span>
+          </div>
+
+          {/* 1-Click 6-Industry Brand Kit Switcher + 30-Day Calendar Shortcut */}
+          <div className="p-3.5 rounded-2xl bg-[#FAFBF9] border border-[#DCE1DA] space-y-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <div className="text-[12px] font-bold text-[#141714]">
+                  {lang === "en"
+                    ? "6 Hot-Industry Kits (1-Click Style) & 30-Day Content Calendar"
+                    : "Bộ Mẫu 6 Ngành Hot (1 Chạm Đổi Gu) & Lịch Đăng Bài 30 Ngày"}
+                </div>
+                <div className="text-[11px] text-[#5E665E]">
+                  {kitAppliedNotice ||
+                    (lang === "en"
+                      ? "Pick your shop category to switch colors, offers & open your 30-day promo schedule."
+                      : "Chọn ngành nghề để đổi nhanh tông màu/mẫu ưu đãi hoặc mở ngay Lịch đăng bài 30 ngày chống bí ý tưởng.")}
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => onSelectTool("industry-growth-hub")}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#0D4F09] text-white text-[11.5px] font-bold hover:bg-[#0a3f07] cursor-pointer shrink-0"
+              >
+                {lang === "en" ? "Open 30-Day Plan" : "Mở Lịch 30 Ngày"}
+                <ArrowRight className="w-3.5 h-3.5" />
+              </button>
+            </div>
+
+            <div className="flex flex-wrap gap-1.5">
+              {INDUSTRY_KITS.map((kit) => {
+                const isSelected = kit.id === activeKitId;
+                return (
+                  <button
+                    key={kit.id}
+                    type="button"
+                    onClick={() => handleQuickApplyKit(kit)}
+                    className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[11.5px] font-semibold border transition-colors cursor-pointer ${
+                      isSelected
+                        ? "border-[#0D4F09] bg-[#ECF5EB] text-[#0D4F09]"
+                        : "border-[#DCE1DA] bg-white text-[#283028] hover:border-[#0D4F09]"
+                    }`}
+                  >
+                    <span
+                      className="w-2.5 h-2.5 rounded-full shrink-0"
+                      style={{ backgroundColor: kit.primaryHex }}
+                    />
+                    {lang === "en" ? kit.nameEn : kit.nameVi}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Real Top 5 Most-Used Tools on This Device */}
+          {topUsed.length > 0 && (
+            <div className="p-3 rounded-xl bg-white border border-[#DCE1DA] space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <div className="text-[11.5px] font-bold text-[#141714]">
+                  {lang === "en"
+                    ? "Top Most-Used Tools at Your Shop"
+                    : "Top xưởng quán dùng nhiều nhất (Đo thực tế)"}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => onSelectTool("industry-growth-hub")}
+                  className="text-[11px] font-semibold text-[#0D4F09] hover:underline cursor-pointer"
+                >
+                  {lang === "en" ? "View stats →" : "Xem chi tiết →"}
+                </button>
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {topUsed.map((entry, idx) => {
+                  const meta = getToolkitMeta(entry.id);
+                  return (
+                    <button
+                      key={entry.id}
+                      type="button"
+                      onClick={() => onSelectTool(entry.id)}
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#FAFBF9] border border-[#DCE1DA] hover:border-[#0D4F09] text-xs font-semibold text-[#141714] hover:text-[#0D4F09] transition-colors cursor-pointer"
+                    >
+                      <span className="font-mono text-[10.5px] text-[#0D4F09] font-bold">
+                        #{idx + 1}
+                      </span>
+                      {getToolLabel(meta, lang)}
+                      <span className="text-[10.5px] font-mono text-[#6A736A]">
+                        ({entry.count})
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          {industry === "all" && pinnedTools.length > 0 && (
+            <div className="p-3 rounded-xl bg-[#FAFBF9] border border-[#E8ECE6] space-y-2">
+              <div className="text-[11.5px] font-bold text-[#3A423A]">
+                {lang === "en" ? "Pinned Quick-Access Tools" : "Công cụ đã ghim dùng nhanh"}
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {pinnedTools.map((tool) =>
+                  tool ? (
+                    <button
+                      key={tool.id}
+                      type="button"
+                      onClick={() => onSelectTool(tool.id)}
+                      className="px-2.5 py-1.5 rounded-lg bg-white border border-[#DCE1DA] hover:border-[#0D4F09] text-xs font-semibold text-[#141714] hover:text-[#0D4F09] transition-colors cursor-pointer"
+                    >
+                      ★ {getToolLabel(tool, lang)}
+                    </button>
+                  ) : null
+                )}
+              </div>
+            </div>
+          )}
+
+          {industry !== "all" && (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+              {activeWorkflow.tools.map((tid) => {
+                const tool = getToolkitMeta(tid);
+                return (
+                  <button
+                    key={tid}
+                    type="button"
+                    onClick={() => onSelectTool(tid)}
+                    className="text-left p-3 rounded-xl border border-[#DCE1DA] bg-[#FAFBF9] hover:border-[#0D4F09] hover:bg-[#ECF5EB]/40 transition-colors cursor-pointer group"
+                  >
+                    <div className="text-xs font-bold text-[#141714] group-hover:text-[#0D4F09]">
+                      {getToolLabel(tool, lang)}
+                    </div>
+                    <div className="text-[11px] text-[#5E665E] line-clamp-2 mt-1">
+                      {getToolDesc(tool, lang)}
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </div>
+
+        {/* Full 4-Category Directory */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
           {TOOLKIT_CATEGORIES.map((cat) => {
             const Icon = CATEGORY_ICONS[cat.id];
@@ -217,18 +603,19 @@ export function ToolkitHubDirectory({
                 <div className="divide-y divide-[#F1F2EE]">
                   {items.map((tool) => {
                     const isCurrent = activeTab === tool.id;
+                    const isPinned = pinnedIds.includes(tool.id);
                     return (
-                      <button
+                      <div
                         key={tool.id}
-                        type="button"
-                        onClick={() => onSelectTool(tool.id)}
-                        className={`w-full text-left py-2.5 px-2.5 rounded-lg flex items-center justify-between gap-3 transition-colors cursor-pointer group ${
-                          isCurrent
-                            ? "bg-[#ECF5EB]"
-                            : "hover:bg-[#F7F8F5]"
+                        className={`py-2 px-2 rounded-lg flex items-center justify-between gap-2 transition-colors group ${
+                          isCurrent ? "bg-[#ECF5EB]" : "hover:bg-[#F7F8F5]"
                         }`}
                       >
-                        <div className="min-w-0">
+                        <button
+                          type="button"
+                          onClick={() => onSelectTool(tool.id)}
+                          className="flex-1 min-w-0 text-left cursor-pointer"
+                        >
                           <div
                             className={`text-xs font-semibold truncate ${
                               isCurrent ? "text-[#0D4F09]" : "text-[#141714] group-hover:text-[#0D4F09]"
@@ -239,9 +626,23 @@ export function ToolkitHubDirectory({
                           <div className="text-[11px] text-[#5E665E] truncate mt-0.5">
                             {getToolDesc(tool, lang)}
                           </div>
+                        </button>
+                        <div className="flex items-center gap-1 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => togglePin(tool.id)}
+                            className={`w-7 h-7 rounded-md flex items-center justify-center text-xs transition-colors cursor-pointer ${
+                              isPinned
+                                ? "text-[#D98A16] hover:bg-white"
+                                : "text-[#B5BEB5] hover:text-[#5E665E] hover:bg-white"
+                            }`}
+                            title={isPinned ? "Bỏ ghim" : "Ghim công cụ này"}
+                          >
+                            {isPinned ? "★" : "☆"}
+                          </button>
+                          <ChevronRight className="w-4 h-4 text-[#98A298] group-hover:text-[#0D4F09] shrink-0" />
                         </div>
-                        <ChevronRight className="w-4 h-4 text-[#98A298] group-hover:text-[#0D4F09] shrink-0 transition-transform group-hover:translate-x-0.5" />
-                      </button>
+                      </div>
                     );
                   })}
                 </div>
@@ -255,7 +656,7 @@ export function ToolkitHubDirectory({
 }
 
 /* ============================================================================
- * 3. GLOBAL ⌘K / CTRL+K QUICK COMMAND PALETTE (JUMP TO ANY OF 25 STUDIOS)
+ * 3. GLOBAL ⌘K / CTRL+K QUICK COMMAND PALETTE (JUMP TO ANY OF 33 STUDIOS)
  * ============================================================================ */
 
 export type CommandJumpTarget =
@@ -376,8 +777,8 @@ export function CommandPaletteModal({
             onChange={(e) => setQuery(e.target.value)}
             placeholder={
               lang === "en"
-                ? "Search tools: VietQR, Tone Curve, ID Photo, LUT, Reel, PDF..."
-                : "Tìm nhanh công cụ: VietQR, Ảnh thẻ, Tone Curve, LUT, Video Reel, PDF..."
+                ? "Search 34 tools: 30-Day Plan, 6 Industry Kits, Heatmap, Bulk Excel, Table QR, Steam 3D..."
+                : "Tìm nhanh 34 xưởng: Lịch 30 ngày, 6 Ngành, Khám ảnh, Excel, QR Bàn, Khói 3D, VietQR..."
             }
             className="flex-1 text-sm text-[#141714] placeholder:text-[#8A948A] bg-transparent focus:outline-none"
           />
