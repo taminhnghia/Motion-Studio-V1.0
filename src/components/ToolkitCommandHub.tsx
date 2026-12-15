@@ -80,7 +80,9 @@ export function ToolkitCategoryBar({
             }`}
           >
             <LayoutGrid className="w-3.5 h-3.5" />
-            {lang === "en" ? "All 21 Tools" : "Tất cả (21)"}
+            {lang === "en"
+              ? `All ${TOOLKIT_CATALOG.length} Tools`
+              : `Tất cả (${TOOLKIT_CATALOG.length})`}
           </button>
 
           <span className="h-4 w-px bg-[#E3E6E1] mx-0.5 shrink-0" aria-hidden="true" />
@@ -175,7 +177,9 @@ export function ToolkitHubDirectory({
         <div className="flex flex-wrap items-end justify-between gap-2 pb-3 border-b border-[#EFEFED]">
           <div>
             <h2 className="font-display text-lg font-bold text-[#141714]">
-              {lang === "en" ? "Creative & Commercial Toolkit" : "Danh mục 21 Công cụ Sáng tạo & Kinh doanh"}
+              {lang === "en"
+                ? "Creative & Commercial Toolkit"
+                : `Danh mục ${TOOLKIT_CATALOG.length} Công cụ Sáng tạo & Kinh doanh`}
             </h2>
             <p className="text-xs text-[#5E665E] mt-0.5">
               {lang === "en"
@@ -184,7 +188,9 @@ export function ToolkitHubDirectory({
             </p>
           </div>
           <span className="text-xs text-[#5E665E]">
-            {lang === "en" ? "4 Suites · 21 Pro Tools" : "4 Phân khu · 21 Xưởng chuyên sâu"}
+            {lang === "en"
+              ? `4 Suites · ${TOOLKIT_CATALOG.length} Pro Tools`
+              : `4 Phân khu · ${TOOLKIT_CATALOG.length} Xưởng chuyên sâu`}
           </span>
         </div>
 
@@ -421,7 +427,9 @@ export function CommandPaletteModal({
           {filteredToolkit.length > 0 && (
             <div className="space-y-0.5">
               <div className="px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-[#6E766E]">
-                {lang === "en" ? "Toolkit Studios" : "Kho công cụ (21 Xưởng)"}
+                {lang === "en"
+                  ? `Toolkit Studios (${TOOLKIT_CATALOG.length})`
+                  : `Kho công cụ (${TOOLKIT_CATALOG.length} Xưởng)`}
               </div>
               {filteredToolkit.map((item) => {
                 const cat = TOOLKIT_CATEGORIES.find((c) => c.id === item.category);

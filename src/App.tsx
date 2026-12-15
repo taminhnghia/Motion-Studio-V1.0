@@ -173,6 +173,17 @@ const ClientReviewPage = lazy(() =>
 const WorkspaceModal = lazy(() =>
   import("./components/WorkspaceModal").then((m) => ({ default: m.WorkspaceModal }))
 );
+const MenuLabelStudio = lazy(() =>
+  import("./components/MenuLabelStudio").then((m) => ({ default: m.MenuLabelStudio }))
+);
+const ShopBatchFbStudio = lazy(() =>
+  import("./components/ShopBatchFbStudio").then((m) => ({ default: m.ShopBatchFbStudio }))
+);
+const SocialProofDepthStudio = lazy(() =>
+  import("./components/SocialProofDepthStudio").then((m) => ({
+    default: m.SocialProofDepthStudio,
+  }))
+);
 
 function StudioChunkFallback() {
   return (
@@ -1571,7 +1582,7 @@ export default function App() {
                         : "text-[#4F574F] hover:text-[#141714]"
                     }`}
                   >
-                    {lang === "en" ? "Toolkit (21)" : "Kho công cụ (21)"}
+                    {lang === "en" ? "Toolkit (24)" : "Kho công cụ (24)"}
                   </button>
                   <button
                     type="button"
@@ -1714,6 +1725,69 @@ export default function App() {
 
             {!toolkitHubOpen && (
               <>
+            {((desktopView === "toolkit" && toolkitTab === "menu-label-print") ||
+              (mobileSection === "suite" && mobileSuiteTool === "menu-label-print")) && (
+              <div
+                className={`flex-1 lg:min-h-0 flex-col ${
+                  mobileSection === "suite" && mobileSuiteTool === "menu-label-print"
+                    ? "flex"
+                    : "hidden"
+                } ${
+                  desktopView === "toolkit" && toolkitTab === "menu-label-print"
+                    ? "lg:flex"
+                    : "lg:hidden"
+                }`}
+              >
+                <MenuLabelStudio
+                  logo={segmentedLogo}
+                  activeBrandName={activeBrand?.brandName}
+                  activeHotline={activeBrand?.hotline || config.ctaText}
+                  activeAddress={activeBrand?.address || config.locationBadge}
+                  activeQrUrl={activeBrand?.qrUrl || config.qrUrl}
+                />
+              </div>
+            )}
+
+            {((desktopView === "toolkit" && toolkitTab === "shop-batch-fb") ||
+              (mobileSection === "suite" && mobileSuiteTool === "shop-batch-fb")) && (
+              <div
+                className={`flex-1 lg:min-h-0 flex-col ${
+                  mobileSection === "suite" && mobileSuiteTool === "shop-batch-fb"
+                    ? "flex"
+                    : "hidden"
+                } ${
+                  desktopView === "toolkit" && toolkitTab === "shop-batch-fb"
+                    ? "lg:flex"
+                    : "lg:hidden"
+                }`}
+              >
+                <ShopBatchFbStudio
+                  logo={segmentedLogo}
+                  activeBrandName={activeBrand?.brandName}
+                />
+              </div>
+            )}
+
+            {((desktopView === "toolkit" && toolkitTab === "social-proof-depth") ||
+              (mobileSection === "suite" && mobileSuiteTool === "social-proof-depth")) && (
+              <div
+                className={`flex-1 lg:min-h-0 flex-col ${
+                  mobileSection === "suite" && mobileSuiteTool === "social-proof-depth"
+                    ? "flex"
+                    : "hidden"
+                } ${
+                  desktopView === "toolkit" && toolkitTab === "social-proof-depth"
+                    ? "lg:flex"
+                    : "lg:hidden"
+                }`}
+              >
+                <SocialProofDepthStudio
+                  logo={segmentedLogo}
+                  activeBrandName={activeBrand?.brandName}
+                />
+              </div>
+            )}
+
             {((desktopView === "toolkit" && toolkitTab === "color-relight") ||
               (mobileSection === "suite" && mobileSuiteTool === "color-relight")) && (
               <div

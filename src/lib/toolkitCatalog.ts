@@ -23,7 +23,10 @@ export type ToolkitTabId =
   | "bio-link"
   | "brand-sheet"
   | "favicon"
-  | "embed";
+  | "embed"
+  | "menu-label-print"
+  | "shop-batch-fb"
+  | "social-proof-depth";
 
 export interface ToolkitCategoryMeta {
   id: ToolkitCategoryId;
@@ -55,22 +58,22 @@ export const TOOLKIT_CATEGORIES: ToolkitCategoryMeta[] = [
     id: "video-social",
     labelVi: "Video & MXH",
     labelEn: "Video & Social",
-    descVi: "Video Reel 9:16, in nghệ thuật, Collage 4K, ảnh thẻ & lưới IG",
-    descEn: "9:16 Reels, Art Print, 4K Collage, ID Photo & IG Grid",
+    descVi: "Khung sàn Shopee, Foodie, Album FB, Video Reel & Ảnh thẻ",
+    descEn: "Shopee Frames, Foodie, FB Albums, 9:16 Reels & ID Photos",
   },
   {
     id: "commerce-print",
     labelVi: "Bán hàng & In ấn",
     labelEn: "Sales & Print",
-    descVi: "VietQR 5★, Voucher A4, Danh thiếp, Poster QR & Ghép PDF",
-    descEn: "VietQR, Batch Vouchers, Print Cards, Posters & PDF",
+    descVi: "Menu 300 DPI, Tem ly/Mã vạch, VietQR 5★, Voucher & PDF",
+    descEn: "300 DPI Menus, Cup/Barcode Labels, VietQR, Vouchers & PDF",
   },
   {
     id: "brand-web",
     labelVi: "Thương hiệu & Web",
     labelEn: "Brand & Web",
-    descVi: "Chữ ký Gmail, Thẻ NV, Khung Avatar, Bio-Link & Brand Book",
-    descEn: "Email Signature, Badges, Bio-Link, Brand Book & Embed",
+    descVi: "Feedback 5★, Bảng Size, Chữ Ẩn, Chữ ký Gmail & Bio-Link",
+    descEn: "Social Proof, Size Charts, Depth Text, Bio-Link & Brand Book",
   },
 ];
 
@@ -131,7 +134,16 @@ export const TOOLKIT_CATALOG: ToolkitItemMeta[] = [
     keywords: "watermark dong dau ban quyen zip",
   },
 
-  // 2. Video & MXH (5)
+  // 2. Video & MXH (6)
+  {
+    id: "shop-batch-fb",
+    category: "video-social",
+    labelVi: "Khung Sàn, Foodie & Album FB",
+    labelEn: "Shop Frames, Foodie & FB",
+    shortDescVi: "Đóng khung Shopee/TikTok hàng loạt ZIP, lọc màu đồ ăn Foodie & bố cục Album FB 4–5 ảnh",
+    shortDescEn: "Batch Shopee/TikTok sale frames, Foodie Glow filter & 4–5 photo FB album ZIP",
+    keywords: "shopee tiktok shop grabfood khung sale hang loat foodie do an album facebook 4 anh 5 anh zip",
+  },
   {
     id: "reel-maker",
     category: "video-social",
@@ -178,7 +190,16 @@ export const TOOLKIT_CATALOG: ToolkitItemMeta[] = [
     keywords: "sticker 512 zalo telegram vien trang",
   },
 
-  // 3. Bán hàng & In ấn (5)
+  // 3. Bán hàng & In ấn (6)
+  {
+    id: "menu-label-print",
+    category: "commerce-print",
+    labelVi: "Menu Quán & Tem Nhãn In",
+    labelEn: "Menu & Label Print",
+    shortDescVi: "Thiết kế Menu A4/TV 300 DPI + PDF, Tem dán ly tròn, Tem mã vạch Barcode & Thẻ Cảm Ơn A4",
+    shortDescEn: "300 DPI A4/TV Menu + PDF, cup stickers, barcode price tags & thank-you A4 sheets",
+    keywords: "menu quan bang gia a4 tv pdf tem dan ly tra sua ma vach barcode the cam on thank you card decal",
+  },
   {
     id: "vietqr",
     category: "commerce-print",
@@ -225,7 +246,16 @@ export const TOOLKIT_CATALOG: ToolkitItemMeta[] = [
     keywords: "poster standee wifi qr khai truong",
   },
 
-  // 4. Thương hiệu & Web (5)
+  // 4. Thương hiệu & Web (6)
+  {
+    id: "social-proof-depth",
+    category: "brand-web",
+    labelVi: "Feedback, Bảng Size & Chữ Ẩn",
+    labelEn: "Feedback, Size & Depth",
+    shortDescVi: "Ảnh Feedback 5★ kèm bút che mờ SĐT, đo kích thước/Bảng Size & chữ ẩn sau sản phẩm + phản chiếu",
+    shortDescEn: "5-star feedback cards with privacy blur brush, spec/size chart & text behind subject",
+    keywords: "feedback khach hang che mo sdt mosaic bang size do kich thuoc chu an sau san pham phan chieu",
+  },
   {
     id: "identity-campaign",
     category: "brand-web",
