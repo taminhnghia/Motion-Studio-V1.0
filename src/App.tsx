@@ -90,6 +90,10 @@ import { VietQrHubStudio } from "./components/VietQrHubStudio";
 import { VoucherFactoryStudio } from "./components/VoucherFactoryStudio";
 import { IdentityCampaignStudio } from "./components/IdentityCampaignStudio";
 import { PdfExifPosterStudio } from "./components/PdfExifPosterStudio";
+import { ProPhotoLabStudio } from "./components/ProPhotoLabStudio";
+import { ColorTransferRelightStudio } from "./components/ColorTransferRelightStudio";
+import { ReelSlideshowStudio } from "./components/ReelSlideshowStudio";
+import { ArtPrintCollageIdStudio } from "./components/ArtPrintCollageIdStudio";
 import { ClientReviewModal } from "./components/ClientReviewModal";
 import { ClientReviewPage } from "./components/ClientReviewPage";
 import { WorkspaceModal } from "./components/WorkspaceModal";
@@ -101,6 +105,10 @@ const DEFAULT_LOGO_NAME = "ROAR COFFEE (Logo mẫu)";
 type MobileSection = "presets" | "customize" | "export" | "suite" | "maps";
 type DesktopView = "studio" | "storyboard" | "mockup" | "toolkit" | "maps";
 type ToolkitTab =
+  | "color-relight"
+  | "reel-maker"
+  | "art-collage-id"
+  | "pro-photo-lab"
   | "vietqr"
   | "voucher"
   | "identity-campaign"
@@ -152,8 +160,8 @@ export default function App() {
   const [activeTab, setActiveTab] = useState<InspectorTab>("motion");
   const [mobileSection, setMobileSection] = useState<MobileSection>("presets");
   const [desktopView, setDesktopView] = useState<DesktopView>("studio");
-  const [toolkitTab, setToolkitTab] = useState<ToolkitTab>("vietqr");
-  const [mobileSuiteTool, setMobileSuiteTool] = useState<MobileSuiteTool>("vietqr");
+  const [toolkitTab, setToolkitTab] = useState<ToolkitTab>("color-relight");
+  const [mobileSuiteTool, setMobileSuiteTool] = useState<MobileSuiteTool>("color-relight");
   const [isPlaying, setIsPlaying] = useState(true);
   const [loop, setLoop] = useState(true);
   const [progress, setProgress] = useState(0);
@@ -1436,6 +1444,10 @@ export default function App() {
             <div className="lg:hidden flex items-center gap-1 p-1 bg-white border border-[#E3E6E1] rounded-xl overflow-x-auto no-scrollbar shrink-0">
               {(
                 [
+                  { id: "color-relight", label: t.tkColorRelight },
+                  { id: "reel-maker", label: t.tkReelMaker },
+                  { id: "art-collage-id", label: t.tkArtCollageId },
+                  { id: "pro-photo-lab", label: t.tkProPhotoLab },
                   { id: "vietqr", label: t.tkVietQr },
                   { id: "voucher", label: t.tkVoucher },
                   { id: "identity-campaign", label: t.tkIdentity },
@@ -1489,6 +1501,10 @@ export default function App() {
                 <div className="inline-flex items-center gap-1 p-1 bg-white border border-[#E3E6E1] rounded-xl overflow-x-auto no-scrollbar">
                   {(
                     [
+                      { id: "color-relight", label: t.tkColorRelight },
+                      { id: "reel-maker", label: t.tkReelMaker },
+                      { id: "art-collage-id", label: t.tkArtCollageId },
+                      { id: "pro-photo-lab", label: t.tkProPhotoLab },
                       { id: "vietqr", label: t.tkVietQr },
                       { id: "voucher", label: t.tkVoucher },
                       { id: "identity-campaign", label: t.tkIdentity },
@@ -1562,6 +1578,86 @@ export default function App() {
                 } ${desktopView === "mockup" ? "lg:flex" : "lg:hidden"}`}
               >
                 <MockupStudio
+                  logo={segmentedLogo}
+                  activeBrandName={activeBrand?.brandName}
+                />
+              </div>
+            )}
+
+            {((desktopView === "toolkit" && toolkitTab === "color-relight") ||
+              (mobileSection === "suite" && mobileSuiteTool === "color-relight")) && (
+              <div
+                className={`flex-1 lg:min-h-0 flex-col ${
+                  mobileSection === "suite" && mobileSuiteTool === "color-relight"
+                    ? "flex"
+                    : "hidden"
+                } ${
+                  desktopView === "toolkit" && toolkitTab === "color-relight"
+                    ? "lg:flex"
+                    : "lg:hidden"
+                }`}
+              >
+                <ColorTransferRelightStudio
+                  logo={segmentedLogo}
+                  activeBrandName={activeBrand?.brandName}
+                />
+              </div>
+            )}
+
+            {((desktopView === "toolkit" && toolkitTab === "reel-maker") ||
+              (mobileSection === "suite" && mobileSuiteTool === "reel-maker")) && (
+              <div
+                className={`flex-1 lg:min-h-0 flex-col ${
+                  mobileSection === "suite" && mobileSuiteTool === "reel-maker"
+                    ? "flex"
+                    : "hidden"
+                } ${
+                  desktopView === "toolkit" && toolkitTab === "reel-maker"
+                    ? "lg:flex"
+                    : "lg:hidden"
+                }`}
+              >
+                <ReelSlideshowStudio
+                  logo={segmentedLogo}
+                  activeBrandName={activeBrand?.brandName}
+                />
+              </div>
+            )}
+
+            {((desktopView === "toolkit" && toolkitTab === "art-collage-id") ||
+              (mobileSection === "suite" && mobileSuiteTool === "art-collage-id")) && (
+              <div
+                className={`flex-1 lg:min-h-0 flex-col ${
+                  mobileSection === "suite" && mobileSuiteTool === "art-collage-id"
+                    ? "flex"
+                    : "hidden"
+                } ${
+                  desktopView === "toolkit" && toolkitTab === "art-collage-id"
+                    ? "lg:flex"
+                    : "lg:hidden"
+                }`}
+              >
+                <ArtPrintCollageIdStudio
+                  logo={segmentedLogo}
+                  activeBrandName={activeBrand?.brandName}
+                />
+              </div>
+            )}
+
+            {((desktopView === "toolkit" && toolkitTab === "pro-photo-lab") ||
+              (mobileSection === "suite" && mobileSuiteTool === "pro-photo-lab")) && (
+              <div
+                className={`flex-1 lg:min-h-0 flex-col ${
+                  mobileSection === "suite" && mobileSuiteTool === "pro-photo-lab"
+                    ? "flex"
+                    : "hidden"
+                } ${
+                  desktopView === "toolkit" && toolkitTab === "pro-photo-lab"
+                    ? "lg:flex"
+                    : "lg:hidden"
+                }`}
+              >
+                <ProPhotoLabStudio
                   logo={segmentedLogo}
                   activeBrandName={activeBrand?.brandName}
                 />
